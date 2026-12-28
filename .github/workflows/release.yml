@@ -1,0 +1,62 @@
+# Builds Likizo for Windows and Linux, signs it, and publishes a release the app can update from.
+# Start it by pushing a tag such as v1.2.0, or with "Run workflow" on the Actions tab.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bundle: nsis
+          - os: ubuntu-22.04
+            bundle: deb
+    runs-on: ${{ matrix.os }}
+    env:
+      LIKIZO_UPDATE_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+      LIKIZO_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      LIKIZO_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the update key is set
+        shell: bash
+        env:
+          PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          [ -n "$LIKIZO_UPDATE_KEY" ] || { echo "::error::Add the variable UPDATE_PUBLIC_KEY (see docs/RELEASING.md)"; exit 1; }
+          [ -n "$PRIVATE_KEY" ] || { echo "::error::Add the secret TAURI_SIGNING_PRIVATE_KEY (see docs/RELEASING.md)"; exit 1; }
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libdbus-1-dev
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - name: Release settings
+        run: node scripts/release-config.mjs
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: Likizo __VERSION__
+          releaseBody: Improvements and fixes.
+          releaseDraft: false
+          prerelease: false
+          args: --bundles ${{ matrix.bundle }} --config src-tauri/tauri.release.conf.json

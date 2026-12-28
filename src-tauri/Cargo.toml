@@ -1,0 +1,46 @@
+[package]
+name = "likizo"
+version = "1.2.0"
+description = "Likizo — Leave & Absence Management"
+authors = ["Likizo"]
+edition = "2021"
+rust-version = "1.90"
+
+[lib]
+name = "likizo_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dev-dependencies]
+calamine = "0.41.0"
+tauri = { version = "2", features = ["test"] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-updater = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+ureq = { version = "3", features = ["json"] }
+sha2 = "0.10"
+open = "5"
+rusqlite = { version = "0.43.0", features = ["bundled-sqlcipher"] }
+keyring = "4.2.0"
+uuid = { version = "1.29.3", features = ["v7"] }
+chrono = "0.4.45"
+rand = "0.10.4"
+rusqlite_migration = "2.9.0"
+argon2 = { version = "0.5.3", features = ["rand"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+lettre = { version = "0.11.24", features = ["smtp-transport", "rustls-tls", "builder"] }
+mail-parser = "0.11"
+imap = { version = "=3.0.0-alpha.15", default-features = false }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1"
+rust_xlsxwriter = "0.107.0"
+
+# Windows has no system OpenSSL, so the one SQLCipher needs is built in.
+[target.'cfg(windows)'.dependencies]
+rusqlite = { version = "0.43.0", features = ["bundled-sqlcipher-vendored-openssl"] }
