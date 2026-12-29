@@ -59,3 +59,28 @@ pub async fn install_update<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Resu
     update.download_and_install(|_, _| {}, || {}).await.map_err(|e| format!("The update was not installed. {e}"))?;
     app.restart();
 }
+
+/// The public pages Likizo may open. The screen asks by name, so it cannot open any other address.
+fn web_page(name: &str) -> Option<&'static str> {
+    match name {
+        "privacy" => Some("https://famon2050.github.io/privacy.html"),
+        "terms" => Some("https://famon2050.github.io/terms.html"),
+        _ => None,
+    }
+}
+
+#[tauri::command]
+pub fn open_web_page(page: String) -> Result<(), String> {
+    let url = web_page(&page).ok_or("Likizo does not have that page.")?;
+    open::that_detached(url).map_err(|e| format!("Could not open your browser: {}", e))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_the_two_public_pages_open() {
+        assert!(super::web_page("privacy").unwrap().ends_with("/privacy.html"));
+        assert!(super::web_page("terms").unwrap().ends_with("/terms.html"));
+        assert!(super::web_page("https://example.com").is_none());
+    }
+}

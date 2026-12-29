@@ -32,6 +32,8 @@ export function AboutPanel() {
     try { await invoke("install_update"); } catch (e) { setError(String(e)); setBusy(""); }
   };
 
+  const openPage = (page: "privacy" | "terms") => { setError(""); invoke("open_web_page", { page }).catch((e) => setError(String(e))); };
+
   return (
     <div className="space-y-4 max-w-xl">
       <div className="flex items-center gap-4">
@@ -63,7 +65,11 @@ export function AboutPanel() {
       )}
       {info && !info.updatesReady && <p className="text-body-sm text-ink-500">This is a test copy without an update key. Install an official release to update from here.</p>}
 
-      <p className="text-body-sm text-ink-700 pt-3 border-t border-ink-200"><TermsLink /></p>
+      <p className="text-body-sm text-ink-700 pt-3 border-t border-ink-200 flex flex-wrap gap-x-4 gap-y-1">
+        <TermsLink />
+        <button type="button" className="underline" onClick={() => openPage("privacy")}>Privacy policy (web)</button>
+        <button type="button" className="underline" onClick={() => openPage("terms")}>Terms of service (web)</button>
+      </p>
     </div>
   );
 }
