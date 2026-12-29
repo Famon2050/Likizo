@@ -4,10 +4,14 @@ import { Download, RefreshCw } from "lucide-react";
 import { Button } from "../ui/Button";
 import { LoadError, Notice } from "../ui/States";
 import { TermsLink } from "../ui/TermsLink";
+import changelog from "../../../CHANGELOG.md?raw";
 import appIcon from "../../assets/app-icon.webp";
 
 interface AppInfo { version: string; system: string; updatesReady: boolean }
 interface NewVersion { version: string; notes: string }
+
+/** The lines under this version's heading in CHANGELOG.md. */
+const notesFor = (version: string) => (changelog.split(/^## /m).find((part) => part.split("\n")[0].trim() === version) ?? "").split("\n").slice(1).join("\n").trim();
 
 export function AboutPanel() {
   const [info, setInfo] = useState<AppInfo | null>(null);
@@ -32,7 +36,7 @@ export function AboutPanel() {
     try { await invoke("install_update"); } catch (e) { setError(String(e)); setBusy(""); }
   };
 
-  const openPage = (page: "privacy" | "terms") => { setError(""); invoke("open_web_page", { page }).catch((e) => setError(String(e))); };
+  const openPage = (page: "privacy" | "terms" | "github" | "email" | "whatsapp") => { setError(""); invoke("open_web_page", { page }).catch((e) => setError(String(e))); };
 
   return (
     <div className="space-y-4 max-w-xl">
@@ -50,6 +54,13 @@ export function AboutPanel() {
         <dt className="text-ink-500">Your records</dt><dd className="text-ink-900">Encrypted, on this computer only</dd>
       </dl>
 
+      {info && notesFor(info.version) && (
+        <section aria-label="What's new">
+          <p className="text-body font-semibold text-ink-900">What's new in this version</p>
+          <p className="text-body-sm text-ink-700 whitespace-pre-line">{notesFor(info.version)}</p>
+        </section>
+      )}
+
       {error && <LoadError message={error} />}
       {current && <Notice kind="ok">You have the latest version.</Notice>}
 
@@ -64,6 +75,17 @@ export function AboutPanel() {
         <Button onClick={check} isLoading={busy === "check"} disabled={!info?.updatesReady}><RefreshCw className="w-4 h-4" /> Check for updates</Button>
       )}
       {info && !info.updatesReady && <p className="text-body-sm text-ink-500">This is a test copy without an update key. Install an official release to update from here.</p>}
+
+      <Button variant="secondary" onClick={() => { setError(""); invoke("report_problem").catch((e) => setError(String(e))); }}>Report a problem on WhatsApp</Button>
+
+      <section aria-label="Developer" className="pt-3 border-t border-ink-200 space-y-1">
+        <p className="text-body text-ink-900">Built and designed by <span className="font-semibold">Fakrudin Mohamed</span></p>
+        <p className="text-body-sm text-ink-700 flex flex-wrap gap-x-4 gap-y-1">
+          <button type="button" className="underline" onClick={() => openPage("whatsapp")}>WhatsApp 0694 067 277</button>
+          <button type="button" className="underline" onClick={() => openPage("email")}>fnnetlabs@gmail.com</button>
+          <button type="button" className="underline" onClick={() => openPage("github")}>github.com/Famon2050</button>
+        </p>
+      </section>
 
       <p className="text-body-sm text-ink-700 pt-3 border-t border-ink-200 flex flex-wrap gap-x-4 gap-y-1">
         <TermsLink />

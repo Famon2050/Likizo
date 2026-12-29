@@ -1010,6 +1010,7 @@ pub fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builde
             updates::check_update,
             updates::install_update,
             updates::open_web_page,
+            updates::report_problem,
             connect::get_google_status,
             connect::save_google_client,
             connect::google_cancel,

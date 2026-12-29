@@ -60,13 +60,32 @@ pub async fn install_update<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Resu
     app.restart();
 }
 
-/// The public pages Likizo may open. The screen asks by name, so it cannot open any other address.
+/// The pages and contacts Likizo may open. The screen asks by name, so it cannot open any other address.
 fn web_page(name: &str) -> Option<&'static str> {
     match name {
         "privacy" => Some("https://famon2050.github.io/privacy.html"),
         "terms" => Some("https://famon2050.github.io/terms.html"),
+        "github" => Some("https://github.com/Famon2050"),
+        "email" => Some("mailto:fnnetlabs@gmail.com"),
+        "whatsapp" => Some("https://wa.me/255694067277"),
         _ => None,
     }
+}
+
+/// A WhatsApp message to the developer with the version and computer type filled in. Nothing from the records.
+fn report_link(version: &str, system: &str) -> String {
+    let text = format!("Hello Fakrudin, I have a problem with Likizo {version} on {system}. What happened: ");
+    let coded: String = text.bytes().map(|b| match b {
+        b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => (b as char).to_string(),
+        _ => format!("%{b:02X}"),
+    }).collect();
+    format!("{}?text={coded}", web_page("whatsapp").unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn report_problem<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), String> {
+    let info = get_app_info(app);
+    open::that_detached(report_link(&info.version, &info.system)).map_err(|e| format!("Could not open your browser: {}", e))
 }
 
 #[tauri::command]
@@ -78,9 +97,19 @@ pub fn open_web_page(page: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn only_the_two_public_pages_open() {
+    fn a_problem_report_names_the_version_and_computer() {
+        let link = super::report_link("1.2.5", "Windows, 64-bit");
+        assert!(link.starts_with("https://wa.me/255694067277?text=Hello%20Fakrudin"));
+        assert!(link.contains("1.2.5") && link.contains("Windows%2C%2064-bit"));
+        assert!(!link.contains(' '));
+    }
+
+    #[test]
+    fn only_the_listed_addresses_open() {
         assert!(super::web_page("privacy").unwrap().ends_with("/privacy.html"));
         assert!(super::web_page("terms").unwrap().ends_with("/terms.html"));
+        assert_eq!(super::web_page("whatsapp"), Some("https://wa.me/255694067277"));
+        assert!(super::web_page("email").unwrap().starts_with("mailto:"));
         assert!(super::web_page("https://example.com").is_none());
     }
 }

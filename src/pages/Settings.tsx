@@ -10,11 +10,11 @@ import { Appearance } from "../components/settings/Appearance";
 import { SettingsHelp, SettingsHome, SettingsNav, SettingsSearch } from "../components/settings/Hub";
 import { isTab, type Tab } from "../components/settings/sections";
 import { LeavePolicy } from "../components/settings/LeavePolicy";
-import { shrinkImage } from "../lib/image";
 import { AccrualPanel } from "../components/settings/AccrualPanel";
 import { SignInsPanel } from "../components/settings/SignInsPanel";
 import { BackupPanel } from "../components/settings/BackupPanel";
 import { AboutPanel } from "../components/settings/AboutPanel";
+import { LogoCard, LOGO_CHANGED } from "../components/settings/LogoCard";
 import { GooglePanel } from "../components/settings/GooglePanel";
 import { PageHeader } from "../components/ui/PageHeader";
 
@@ -91,6 +91,7 @@ export function Settings() {
         .filter((key) => settings[key] !== saved[key] || !storedKeys.current.has(key))
         .map((key) => ({ key, value: settings[key] }));
       await invoke("save_settings", { settings: changed, password: null });
+      window.dispatchEvent(new Event(LOGO_CHANGED));
       await load();
       setNotice({ kind: "ok", text: "Settings saved." });
       return true;
@@ -158,19 +159,11 @@ export function Settings() {
             <div className="space-y-4 max-w-2xl">
               <h2 className="text-h3 font-semibold text-ink-900">Organisation</h2>
               <p className="text-body-sm text-ink-500">The name, licence number and logo appear on emails and PDF reports.</p>
-              <div className="flex items-center gap-4">
-                <div className="w-20 h-20 rounded-lg border border-ink-200 bg-white flex items-center justify-center overflow-hidden">
-                  {settings.org_logo ? <img src={settings.org_logo} alt="Organisation logo" className="max-w-full max-h-full" /> : <span className="text-micro text-ink-500">No logo</span>}
-                </div>
-                <label className="text-body-sm text-ink-700">
-                  <span className="block font-medium mb-1">Logo (PNG or JPEG)</span>
-                  <input type="file" accept="image/png,image/jpeg" onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (file) shrinkImage(file, 320, "image/png").then((v) => set("org_logo", v)).catch((err) => setNotice({ kind: "error", text: String(err) }));
-                  }} />
-                </label>
-              </div>
+              <LogoCard logo={settings.org_logo} onNotice={setNotice} onSaved={(v) => {
+                storedKeys.current.add("org_logo");
+                setSettings((p) => ({ ...p, org_logo: v }));
+                setSaved((p) => ({ ...p, org_logo: v }));
+              }} />
               <div className="grid grid-cols-2 gap-4">
                 <Input label="Organisation name" value={settings.org_name} onChange={(e) => set("org_name", e.target.value)} />
                 <Input label="Licence number" value={settings.org_licence} onChange={(e) => set("org_licence", e.target.value)} />

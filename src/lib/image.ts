@@ -20,3 +20,12 @@ export function shrinkImage(file: File, max: number, type: "image/jpeg" | "image
     reader.readAsDataURL(file);
   });
 }
+
+/** A company logo small enough for the database, however detailed the file is. */
+export async function shrinkLogo(file: File): Promise<string> {
+  for (const max of [320, 240, 160]) {
+    const data = await shrinkImage(file, max, "image/png");
+    if (data.length <= 390_000) return data;
+  }
+  return shrinkImage(file, 120, "image/png");
+}

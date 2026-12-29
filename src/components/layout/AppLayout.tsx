@@ -10,6 +10,7 @@ import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { Footer } from "./Footer";
 import { Daily } from "./Daily";
+import { UpdateBanner } from "./UpdateBanner";
 import { Tour } from "../Tour";
 import { useTour } from "../../lib/tour";
 
@@ -75,6 +76,7 @@ export function AppLayout() {
         {/* the glass stays still; only the content inside it scrolls */}
         <main className="glass flex-1 min-h-0 flex flex-col rounded-2xl overflow-hidden">
           <div className={`flex-1 min-h-0 overflow-y-auto p-7 ${touring ? "pb-80" : ""}`}>
+            <UpdateBanner />
             <BackupWarning />
             <RecoveryReminder />
             <Outlet />

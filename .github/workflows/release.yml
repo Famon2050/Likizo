@@ -48,6 +48,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Release settings
         run: node scripts/release-config.mjs
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: node scripts/notes.mjs
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -56,7 +60,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Likizo __VERSION__
-          releaseBody: Improvements and fixes.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           args: --bundles ${{ matrix.bundle }} --config src-tauri/tauri.release.conf.json
