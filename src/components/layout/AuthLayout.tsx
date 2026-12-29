@@ -28,10 +28,7 @@ export function AuthLayout({ children, title, subtitle, showBack = false, compac
   return (
     <div className="h-screen w-full flex font-sans overflow-hidden selection:bg-neon-cyan selection:text-black" style={{ background: `linear-gradient(90deg, rgb(5 11 20 / 0.74), rgb(5 11 20 / 0.45)), url(${art}) center / cover` }}>
       {/* Left Branding Panel */}
-      <aside aria-label="About Likizo" className="hidden lg:flex w-[50%] relative flex-col justify-between p-14 overflow-hidden border-r border-white/5">
-        <div className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-cyan-600/20 rounded-full filter blur-[120px] animate-blob" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-blue-600/10 rounded-full filter blur-[100px] animate-blob animation-delay-2000" />
-
+      <aside aria-label="About Likizo" className="hidden lg:flex w-[50%] relative flex-col justify-between p-14 overflow-hidden">
         <div className="relative z-10 flex items-center gap-4">
           <img src={markLogo} alt="Likizo" className="w-12 h-12 rounded-xl shadow-[0_0_20px_rgba(0,229,255,0.4)]" />
           <div>
