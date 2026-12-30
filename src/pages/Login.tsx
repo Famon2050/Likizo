@@ -1,4 +1,5 @@
 import { TermsLink } from "../components/ui/TermsLink";
+import googleIcon from "../assets/google.svg";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Link, useLocation } from "react-router-dom";
@@ -144,9 +145,10 @@ export function Login() {
       </form>
       {google && (
         <div className="mt-4 space-y-2 text-center">
-          <button type="button" className="w-full h-11 rounded-lg border border-white/30 text-white font-medium hover:bg-white/10 disabled:opacity-60" onClick={googleLogin} disabled={waiting || isLoading}>
-            {waiting ? "Finish signing in in your browser…" : "Sign in with Google"}
+          <button type="button" aria-label="Sign in with Google" title="Sign in with Google" className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white transition-transform hover:scale-105 disabled:opacity-60 ${waiting ? "animate-pulse" : ""}`} onClick={googleLogin} disabled={waiting || isLoading}>
+            <img src={googleIcon} alt="" className="w-7 h-7" />
           </button>
+          {waiting && <p role="status" className="text-body-sm text-dark-muted">Finish signing in in your browser…</p>}
           {waiting && <button type="button" className="text-body-sm text-neon-cyan hover:underline" onClick={() => { invoke("google_cancel").catch(() => {}); }}>Cancel</button>}
         </div>
       )}

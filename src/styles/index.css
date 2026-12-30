@@ -330,13 +330,17 @@
 
   /* Neon auth components (always dark) */
   .auth-input {
-    @apply w-full h-12 bg-[#050B14]/60 border border-dark-border rounded-xl text-white placeholder:text-dark-muted focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan transition-all duration-300 outline-none;
+    @apply w-full h-12 bg-black/25 border border-dark-border rounded-xl text-white placeholder:text-dark-muted focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan transition-all duration-300 outline-none;
   }
   .auth-btn {
     @apply w-full h-12 bg-neon-cyan text-[#050B14] font-bold text-body-lg rounded-xl transition-all duration-300 hover:bg-neon-hover hover:shadow-[0_0_20px_rgba(0,229,255,0.4)] active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none;
   }
   .glass-card {
-    @apply bg-[#0A1628]/80 backdrop-blur-2xl border border-cyan-500/30 shadow-[0_0_40px_-10px_rgba(0,229,255,0.3)] rounded-3xl;
+    /* clear tinted glass: the colour comes from the picture behind */
+    @apply bg-black/30 backdrop-blur-2xl backdrop-saturate-200 border border-white/20 rounded-3xl;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 24px 60px -20px rgb(0 0 0 / 0.55);
+    --color-dark-muted: #D3DAE6;
+    --color-dark-border: rgb(255 255 255 / 0.18);
   }
 }
 

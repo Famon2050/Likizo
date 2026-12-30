@@ -30,7 +30,7 @@ export function AuthLayout({ children, title, subtitle, showBack = false, compac
       {/* Left Branding Panel */}
       <aside aria-label="About Likizo" className="hidden lg:flex w-[50%] relative flex-col justify-between p-14 overflow-hidden">
         <div className="relative z-10 flex items-center gap-4">
-          <img src={markLogo} alt="Likizo" className="w-12 h-12 rounded-xl shadow-[0_0_20px_rgba(0,229,255,0.4)]" />
+          <img src={markLogo} alt="Likizo" className="w-12 h-12" />
           <div>
             <h1 className="text-white font-bold text-2xl tracking-tight">Likizo</h1>
             <p className="text-neon-cyan text-micro tracking-[0.3em] uppercase font-semibold">HR Suite</p>
@@ -80,9 +80,7 @@ export function AuthLayout({ children, title, subtitle, showBack = false, compac
 
           <div className={`text-center ${compact ? "mb-5" : "mb-10"}`}>
             {headerIcon ?? (
-              <div className="w-20 h-20 mx-auto rounded-full bg-[#050B14] border-2 border-neon-cyan flex items-center justify-center shadow-[0_0_30px_rgba(0,229,255,0.3)] mb-6">
-                <img src={markLogo} alt="Likizo" className="w-10 h-10" />
-              </div>
+              <img src={markLogo} alt="Likizo" className="w-16 h-16 mx-auto mb-6" />
             )}
             <h2 className={`${compact ? "text-h2 mt-3" : "text-h1"} font-bold text-white mb-1`}>{title}</h2>
             <p className="text-body text-dark-muted">{subtitle}</p>

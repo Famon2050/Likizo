@@ -1,5 +1,11 @@
 # What is new
 
+## 1.2.9
+
+- A plain logo on the sign-in screen, without the glow and circle.
+- The sign-in card is see-through glass that takes its colour from the picture behind it.
+- Sign in with Google is now a small Google icon.
+
 ## 1.2.8
 
 - The new Likizo logo.
