@@ -1,5 +1,9 @@
 # What is new
 
+## 1.2.8
+
+- The new Likizo logo.
+
 ## 1.2.7
 
 - Njiwa SMS replaces SwalaSMS. Add your Njiwa key and sender name under Messages, Settings. WeSendSMS and the switch stay as they were.
