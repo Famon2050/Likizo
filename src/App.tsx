@@ -21,6 +21,7 @@ import { Absence } from "./pages/Absence";
 import { Balances } from "./pages/Balances";
 import { Settings } from "./pages/Settings";
 import { Audit } from "./pages/Audit";
+import { Notifications } from "./pages/Notifications";
 import { Profile } from "./pages/Profile";
 import { Import } from "./pages/Import";
 import { Reports } from "./pages/Reports";
@@ -180,6 +181,7 @@ const router = createBrowserRouter([
           { path: "analytics", element: <Analytics /> },
           { path: "import", element: <Import /> },
           { path: "audit", element: <Audit /> },
+          { path: "notifications", element: <Notifications /> },
           { path: "profile", element: <Profile /> },
           { path: "settings", element: <Settings /> },
           ...(import.meta.env.DEV ? [{ path: "gallery", element: <Gallery /> }] : []),

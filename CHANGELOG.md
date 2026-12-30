@@ -1,5 +1,10 @@
 # What is new
 
+## 1.2.6
+- New notifications: they update on their own, can be cleared, and have their own page.
+- Alerts for undelivered messages, backup problems, returns, upcoming leave and holidays.
+- More room in the side menu, without the second logo.
+
 ## 1.2.5
 - Likizo tells you when an update is ready.
 - Report a problem on WhatsApp from Settings, About and updates.

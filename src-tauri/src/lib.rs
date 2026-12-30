@@ -21,6 +21,7 @@ pub mod holidays;
 pub mod hub;
 pub mod inbox;
 pub mod messaging;
+pub mod notifications;
 pub mod people;
 pub mod policy;
 pub mod reports;
@@ -312,6 +313,22 @@ fn get_locations(state: State<'_>) -> Result<Vec<catalog::LookupItem>, String> {
 #[tauri::command]
 fn get_leave_types(state: State<'_>) -> Result<Vec<catalog::LookupItem>, String> {
     state.read(catalog::get_leave_types)
+}
+
+// -------------------------------------------------------- notifications
+#[tauri::command]
+fn get_notifications(state: State<'_>) -> Result<Vec<notifications::Note>, String> {
+    state.read(|c| notifications::list(c, chrono::Local::now().date_naive()))
+}
+
+#[tauri::command]
+fn mark_notifications(state: State<'_>, ids: Vec<String>, action: String) -> Result<(), String> {
+    state.read(|c| notifications::mark(c, &ids, &action))
+}
+
+#[tauri::command]
+fn restore_notifications(state: State<'_>) -> Result<(), String> {
+    state.read(notifications::restore)
 }
 
 // -------------------------------------------------------- applications
@@ -916,6 +933,9 @@ pub fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builde
             get_locations,
             get_leave_types,
             get_dashboard_summary,
+            get_notifications,
+            mark_notifications,
+            restore_notifications,
             get_dashboard_trends,
             update_my_details,
             set_employee_phone,
