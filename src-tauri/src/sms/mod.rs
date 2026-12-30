@@ -1,17 +1,17 @@
 //! The two SMS providers. Network calls only; nothing here touches the database.
-//! This file is WeSendSMS v2 (https://wesendsms.co.tz/api/v2); `swala` is SwalaSMS.
+//! This file is WeSendSMS v2 (https://wesendsms.co.tz/api/v2); `njiwa` is Njiwa SMS.
 //! "submitted" means the provider accepted a message, not that a phone received it.
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-pub mod swala;
+pub mod njiwa;
 
 pub const WESEND: &str = "wesend";
-pub const SWALA: &str = "swalasms";
+pub const NJIWA: &str = "njiwa";
 
-pub fn provider_name(id: &str) -> &'static str { if id == SWALA { "SwalaSMS" } else { "WeSendSMS" } }
+pub fn provider_name(id: &str) -> &'static str { if id == NJIWA { "Njiwa SMS" } else { "WeSendSMS" } }
 
 /// What Likizo needs from a provider, so either one can be switched in.
 pub trait Gateway: Send {
@@ -65,6 +65,10 @@ pub struct Submission {
     #[serde(skip)] pub refused: Vec<(String, String)>,
     /// Why delivery failed, when the provider says.
     #[serde(skip)] pub reason: Option<String>,
+    /// (number, status, why) for each person, where the provider lists them under one send.
+    #[serde(skip)] pub each: Vec<(String, String, Option<String>)>,
+    /// The provider has nothing more to do with this send.
+    #[serde(skip)] pub finished: bool,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Default)]

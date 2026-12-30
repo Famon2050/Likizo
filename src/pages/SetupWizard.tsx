@@ -14,7 +14,7 @@ import { TERMS, TERMS_VERSION } from "../lib/terms";
 import { shrinkImage } from "../lib/image";
 import { holidayIcon } from "../lib/holidayIcon";
 import { hasRecovery, type SetupState } from "../lib/setup";
-import appIcon from "../assets/app-icon.webp";
+import appIcon from "../assets/app-mark.webp";
 
 const STEPS = ["Welcome", "HR officer", "Organisation", "Email", "Recovery", "Starting data", "Preview"];
 

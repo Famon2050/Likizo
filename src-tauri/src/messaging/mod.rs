@@ -72,20 +72,21 @@ pub struct SmsSetup {
     /// The provider new texts go through.
     pub provider: &'static str,
     pub wesend: SmsAccountSetup,
-    pub swalasms: SmsAccountSetup,
+    pub njiwa: SmsAccountSetup,
 }
 
 /// The settings that hold one provider's key and sender name.
 fn keys(provider: &str) -> Result<(&'static str, &'static str), String> {
     match provider {
         sms::WESEND => Ok(("wesend_token", "wesend_sender")),
-        sms::SWALA => Ok(("swala_token", "swala_sender")),
+        sms::NJIWA => Ok(("njiwa_token", "njiwa_sender")),
         _ => Err("Unknown SMS provider.".into()),
     }
 }
 
 pub fn provider(conn: &Connection) -> &'static str {
-    if setting(conn, "sms_provider") == sms::SWALA { sms::SWALA } else { sms::WESEND }
+    // Njiwa took SwalaSMS's place, so a switch left on SwalaSMS now means Njiwa
+    if matches!(setting(conn, "sms_provider").as_str(), sms::NJIWA | "swalasms") { sms::NJIWA } else { sms::WESEND }
 }
 
 /// The switch between providers. Texts still waiting go through the one chosen now.
@@ -100,7 +101,7 @@ fn account(conn: &Connection, id: &str) -> SmsAccountSetup {
 }
 
 pub fn sms_setup(conn: &Connection) -> SmsSetup {
-    SmsSetup { provider: provider(conn), wesend: account(conn, sms::WESEND), swalasms: account(conn, sms::SWALA) }
+    SmsSetup { provider: provider(conn), wesend: account(conn, sms::WESEND), njiwa: account(conn, sms::NJIWA) }
 }
 
 /// An empty token keeps the stored one; the token is never sent back to the screen.
@@ -121,7 +122,7 @@ pub fn remove_sms_token(conn: &Connection, id: &str) -> Result<(), String> { put
 pub fn client_for(conn: &Connection, id: &str) -> Result<Box<dyn Gateway>, String> {
     let token = setting(conn, keys(id)?.0);
     if token.is_empty() { return Err(format!("SMS is not set up. Add your {} key under Messages, Settings.", sms::provider_name(id))); }
-    Ok(if id == sms::SWALA { Box::new(sms::swala::Client::new(sms::swala::BASE_URL, &token)) } else { Box::new(sms::Client::new(sms::BASE_URL, &token)) })
+    Ok(if id == sms::NJIWA { Box::new(sms::njiwa::Client::new(sms::njiwa::BASE_URL, &token)) } else { Box::new(sms::Client::new(sms::BASE_URL, &token)) })
 }
 
 /// The client for the provider switched on now.
@@ -465,7 +466,7 @@ pub struct SmsSummary { pub accepted: usize, pub waiting: usize, pub failed: usi
 
 /// The provider's own words for progress, mapped to ours. "delivered" only ever comes from the provider.
 fn state_of(provider: &str) -> &'static str {
-    match provider { "submitted" | "sent" => "submitted", "delivered" => "delivered", "partial" => "partial", "failed" => "failed", "needs_review" => "needs_review", _ => "accepted" }
+    match provider { "submitted" | "sent" => "submitted", "delivered" => "delivered", "partial" => "partial", "failed" | "cancelled" => "failed", "needs_review" => "needs_review", _ => "accepted" }
 }
 
 pub fn record_sms(conn: &Connection, results: &[SmsResult]) -> Result<SmsSummary, String> {
@@ -509,22 +510,41 @@ pub fn retry_sms(conn: &Connection) -> Result<usize, String> {
 }
 
 /// Texts whose story is not over, oldest check first: (provider, message id). WeSendSMS stops at
-/// "submitted"; SwalaSMS goes on to say whether the phone received it.
+/// "submitted"; Njiwa SMS goes on to say whether the phone received it.
 pub fn pending_sms(conn: &Connection) -> Result<Vec<(String, String)>, String> {
     let mut stmt = conn.prepare(
         "SELECT COALESCE(provider, 'wesend'), provider_id FROM messages WHERE channel = 'sms' AND provider_id IS NOT NULL
-           AND (status = 'accepted' OR (status = 'submitted' AND provider = 'swalasms' AND created_at >= ?1))
+           AND (status = 'accepted' OR (status = 'submitted' AND provider = 'njiwa' AND created_at >= ?1))
          GROUP BY 1, 2 ORDER BY MIN(updated_at) LIMIT 30").map_err(err)?;
     let since = (chrono::Utc::now() - Duration::days(3)).to_rfc3339();
     let rows = stmt.query_map(params![since], |r| Ok((r.get(0)?, r.get(1)?))).map_err(err)?;
     rows.collect::<Result<_, _>>().map_err(err)
 }
 
-pub struct Checked { pub provider: String, pub id: String, pub status: String, pub reason: Option<String> }
+pub struct Checked { pub provider: String, pub id: String, pub found: sms::Submission }
 
-pub fn record_statuses(conn: &Connection, found: &[Checked]) -> Result<usize, String> {
-    for c in found {
-        conn.execute("UPDATE messages SET status = ?1, error = ?2, updated_at = ?3 WHERE channel = 'sms' AND COALESCE(provider, 'wesend') = ?4 AND provider_id = ?5", params![state_of(&c.status), c.reason, now(), c.provider, c.id]).map_err(err)?;
+pub fn record_statuses(conn: &Connection, checked: &[Checked]) -> Result<usize, String> {
+    const ONE_SEND: &str = "channel = 'sms' AND COALESCE(provider, 'wesend') = ?4 AND provider_id = ?5";
+    for c in checked {
+        let f = &c.found;
+        if f.each.is_empty() && !f.finished {
+            conn.execute(&format!("UPDATE messages SET status = ?1, error = ?2, updated_at = ?3 WHERE {ONE_SEND}"), params![state_of(&f.status), f.reason, now(), c.provider, c.id]).map_err(err)?;
+            continue;
+        }
+        let ours: Vec<String> = {
+            let mut stmt = conn.prepare("SELECT recipient FROM messages WHERE channel = 'sms' AND COALESCE(provider, 'wesend') = ?1 AND provider_id = ?2").map_err(err)?;
+            let rows = stmt.query_map(params![c.provider, c.id], |r| r.get(0)).map_err(err)?;
+            rows.collect::<Result<_, _>>().map_err(err)?
+        };
+        for number in ours {
+            let (status, why) = match f.each.iter().find(|(n, _, _)| *n == number) {
+                Some((_, status, why)) => (state_of(status), why.clone()),
+                // the send is over and this number was never in it
+                None if f.finished => ("failed", Some("Not sent: the number is invalid or on the do-not-send list.".to_string())),
+                None => ("accepted", None),
+            };
+            conn.execute(&format!("UPDATE messages SET status = ?1, error = ?2, updated_at = ?3 WHERE {ONE_SEND} AND recipient = ?6"), params![status, why, now(), c.provider, c.id, number]).map_err(err)?;
+        }
     }
-    Ok(found.len())
+    Ok(checked.len())
 }

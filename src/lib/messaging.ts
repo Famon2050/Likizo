@@ -1,7 +1,7 @@
 import type { PillStatus } from "../components/ui/StatusPill";
 
-export type Provider = "wesend" | "swalasms";
-export const PROVIDER_NAME: Record<Provider, string> = { wesend: "WeSendSMS", swalasms: "SwalaSMS" };
+export type Provider = "wesend" | "njiwa";
+export const PROVIDER_NAME: Record<Provider, string> = { wesend: "WeSendSMS", njiwa: "Njiwa SMS" };
 export const providerName = (p: string) => PROVIDER_NAME[p as Provider] ?? "";
 
 export interface SmsAccountSetup { hasToken: boolean; sender: string }

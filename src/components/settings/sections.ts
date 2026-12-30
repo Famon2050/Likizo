@@ -44,6 +44,6 @@ export const FINDABLE: { label: string; words: string; tab?: Tab; to?: string }[
   { label: "Password", words: "security change", to: "/profile?tab=security" },
   { label: "Account recovery", words: "forgot reset code question", to: "/profile?tab=recovery" },
   { label: "Email server", words: "smtp imap mail notifications", to: "/messages/email?tab=settings" },
-  { label: "SMS setup", words: "text message token key sender provider swalasms wesendsms switch", to: "/messages/sms?tab=settings" },
+  { label: "SMS setup", words: "text message token key sender provider njiwa wesendsms switch", to: "/messages/sms?tab=settings" },
   { label: "Public holidays", words: "dates eid calendar", to: "/holidays" },
 ];

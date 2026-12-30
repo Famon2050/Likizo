@@ -1,4 +1,4 @@
-//! SwalaSMS (against a fake server), the provider switch, daily backups and extra sign-ins.
+//! Njiwa SMS (against a fake server), the provider switch, daily backups and extra sign-ins.
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
@@ -51,20 +51,17 @@ fn fake(reply: fn(&str) -> (u16, String)) -> (String, Seen) {
     (base, seen)
 }
 
-fn swala_reply(r: &str) -> (u16, String) {
-    let ok = |b: &str| (202, b.to_string());
-    if r.starts_with("POST /v2/sms/send-bulk") {
-        ok(r#"{"success":true,"data":{"uid":"camp-1","status":"queued","messages":[{"message_uid":"m-a","recipient":"+255712000001"},{"message_uid":"m-b","recipient":"+255712000002"}],"failures":[{"recipient":"+255712000003","message":"This number has opted out."}]}}"#)
-    } else if r.starts_with("POST /v1/sms/messages") {
-        ok(r#"{"success":true,"data":{"uid":"one-1","status":"queued"}}"#)
-    } else if r.starts_with("GET /v1/sms/messages/m-b") {
-        (200, r#"{"success":true,"data":[{"status":"failed","failure_reason":"Phone switched off too long."}]}"#.into())
-    } else if r.starts_with("GET /v1/sms/messages/") {
-        (200, r#"{"success":true,"data":{"status":"delivered"}}"#.into())
-    } else if r.starts_with("GET /v1/sender-ids") {
-        (200, r#"{"success":true,"data":[{"sender_id":"ACME","status":"approved","is_usable":true},{"sender_id":"WAIT","status":"pending","is_usable":false}]}"#.into())
+fn njiwa_reply(r: &str) -> (u16, String) {
+    if r.starts_with("POST /sms ") {
+        (201, r#"{"id":"1287","status":"queued","recipients":3,"credits":3,"test":false}"#.into())
+    } else if r.starts_with("GET /sms/1287/messages") {
+        (200, r#"{"data":[{"to":"+255712000001","status":"delivered","error":null},{"to":"+255712000002","status":"failed","error":"Phone switched off too long."}],"page":1,"limit":200,"total":2}"#.into())
+    } else if r.starts_with("GET /sms/1287 ") {
+        (200, r#"{"id":"1287","status":"completed"}"#.into())
+    } else if r.starts_with("GET /sender-ids") {
+        (200, r#"{"data":[{"name":"ACME"}]}"#.into())
     } else {
-        (200, r#"{"success":true,"data":{"balance":"1,250"}}"#.into())
+        (200, r#"{"balance":1450}"#.into())
     }
 }
 
@@ -73,69 +70,68 @@ fn status(c: &Connection, id: &str) -> (String, Option<String>, Option<String>) 
 }
 
 #[test]
-fn swala_sends_and_follows_each_person_to_delivery() {
+fn njiwa_sends_a_group_and_follows_each_person() {
     let c = db();
-    put(&c, "swala_token", "swl_test_x");
-    put(&c, "swala_sender", "ACME");
-    messaging::set_provider(&c, sms::SWALA).unwrap();
+    put(&c, "njiwa_token", "njw_live_x");
+    put(&c, "njiwa_sender", "ACME");
+    messaging::set_provider(&c, sms::NJIWA).unwrap();
     for n in ["255712000001", "255712000002", "255712000003"] { queue(&c, "lkz-group", n); }
-    queue(&c, "lkz-solo", "255712000009");
 
-    let (base, seen) = fake(swala_reply);
-    let client = sms::swala::Client::new(&base, "swl_test_x");
+    let (base, seen) = fake(njiwa_reply);
+    let client = sms::njiwa::Client::new(&base, "njw_live_x");
     let batches = messaging::take_sms(&c, None).unwrap();
-    assert!(batches.iter().all(|b| b.sender == "ACME"), "the sender of the provider switched on is used");
     messaging::record_sms(&c, &messaging::deliver_sms(&client, batches)).unwrap();
+    assert_eq!(status(&c, "lkz-group-255712000001"), ("accepted".into(), Some("1287".into()), None));
+    assert!(seen.lock().unwrap().iter().any(|r| r.contains("+255712000002") && r.to_ascii_lowercase().contains("idempotency-key: lkz-group")));
 
-    assert_eq!(status(&c, "lkz-group-255712000001").1.as_deref(), Some("m-a"));
-    assert_eq!(status(&c, "lkz-group-255712000002").1.as_deref(), Some("m-b"));
-    assert_eq!(status(&c, "lkz-group-255712000003").0, "failed");
-    assert_eq!(status(&c, "lkz-solo-255712000009").1.as_deref(), Some("one-1"));
-    {
-        let seen = seen.lock().unwrap();
-        assert!(seen.iter().any(|r| r.contains("+255712000009") && r.to_ascii_lowercase().contains("idempotency-key: lkz-solo")));
-    }
-
-    let found: Vec<messaging::Checked> = messaging::pending_sms(&c).unwrap().into_iter().map(|(provider, id)| {
-        let s = sms::Gateway::submission(&client, &id).unwrap();
-        messaging::Checked { provider, id, status: s.status, reason: s.reason }
+    let pending = messaging::pending_sms(&c).unwrap();
+    assert_eq!(pending.len(), 1, "one look covers the whole group");
+    let found: Vec<messaging::Checked> = pending.into_iter().map(|(provider, id)| {
+        let found = sms::Gateway::submission(&client, &id).unwrap();
+        messaging::Checked { provider, id, found }
     }).collect();
     messaging::record_statuses(&c, &found).unwrap();
     assert_eq!(status(&c, "lkz-group-255712000001").0, "delivered");
-    assert_eq!(status(&c, "lkz-group-255712000002").0, "failed");
     assert_eq!(status(&c, "lkz-group-255712000002").2.as_deref(), Some("Phone switched off too long."));
+    assert_eq!(status(&c, "lkz-group-255712000003").0, "failed", "left out by Njiwa, so it was never sent");
     assert!(messaging::pending_sms(&c).unwrap().is_empty());
-    let row = messaging::sms_outbox(&c).unwrap().into_iter().find(|r| r.batch == "lkz-group").unwrap();
-    assert_eq!((row.status.as_str(), row.provider.as_str()), ("partial", "swalasms"));
 
-    // failed texts are resent under a new key, or SwalaSMS would just repeat the old answer
+    // failed texts are resent under a new key, or Njiwa would just repeat the old answer
     messaging::retry_sms(&c).unwrap();
     let again: String = c.query_row("SELECT batch_key FROM messages WHERE id = 'lkz-group-255712000002'", [], |r| r.get(0)).unwrap();
     assert_ne!(again, "lkz-group");
 
     assert_eq!(sms::Gateway::senders(&client).unwrap(), vec!["ACME".to_string()]);
-    assert_eq!(sms::Gateway::balance(&client).unwrap().sms_credits, 1250.0);
+    assert_eq!(sms::Gateway::balance(&client).unwrap().sms_credits, 1450.0);
 }
 
 #[test]
-fn an_unsure_answer_waits_and_a_refusal_fails() {
-    let (base, _) = fake(|_| (503, r#"{"success":false,"message":"Could not confirm.","acceptance_state":"UNKNOWN"}"#.into()));
-    let unsure = sms::Gateway::send(&sms::swala::Client::new(&base, "k"), "ACME", "Hi", &["255712000001".into()], "key-12345678");
-    assert!(matches!(unsure, Err(sms::SmsError::Retry(_))));
-    let (base, _) = fake(|_| (422, r#"{"success":false,"message":"Sender ID is not approved."}"#.into()));
-    let refused = sms::Gateway::send(&sms::swala::Client::new(&base, "k"), "ACME", "Hi", &["255712000001".into()], "key-12345678");
-    assert!(matches!(refused, Err(sms::SmsError::Rejected(m)) if m.contains("not approved")));
+fn njiwa_refusals_outages_and_test_keys_are_told_apart() {
+    let send = |base: &str| sms::Gateway::send(&sms::njiwa::Client::new(base, "k"), "ACME", "Hi", &["255712000001".into()], "key-12345678");
+    let (base, _) = fake(|_| (503, r#"{"error":{"code":"service_unavailable","message":"Try later."}}"#.into()));
+    assert!(matches!(send(&base), Err(sms::SmsError::Retry(_))));
+    let (base, _) = fake(|_| (402, r#"{"error":{"code":"insufficient_credits","message":"Insufficient credits: need 1, you have 0"}}"#.into()));
+    assert!(matches!(send(&base), Err(sms::SmsError::Rejected(m)) if m.contains("you have 0")));
+    let (base, _) = fake(|_| (201, r#"{"id":"test_9","status":"queued","test":true}"#.into()));
+    assert!(matches!(send(&base), Err(sms::SmsError::Rejected(m)) if m.contains("did not send")));
+}
+
+#[test]
+fn a_switch_left_on_swala_moves_to_njiwa() {
+    let c = db();
+    put(&c, "sms_provider", "swalasms");
+    assert_eq!(messaging::provider(&c), sms::NJIWA);
 }
 
 #[test]
 fn the_switch_keeps_both_accounts() {
     let c = db();
     messaging::save_sms_setup(&c, sms::WESEND, "tok-a", "ONE").unwrap();
-    messaging::save_sms_setup(&c, sms::SWALA, "tok-b", "TWO").unwrap();
+    messaging::save_sms_setup(&c, sms::NJIWA, "tok-b", "TWO").unwrap();
     assert_eq!(messaging::sender(&c).unwrap(), "ONE");
-    messaging::set_provider(&c, sms::SWALA).unwrap();
+    messaging::set_provider(&c, sms::NJIWA).unwrap();
     assert_eq!(messaging::sender(&c).unwrap(), "TWO");
-    assert_eq!(messaging::client(&c).unwrap().id(), sms::SWALA);
+    assert_eq!(messaging::client(&c).unwrap().id(), sms::NJIWA);
     messaging::set_provider(&c, sms::WESEND).unwrap();
     assert_eq!(messaging::sender(&c).unwrap(), "ONE");
     assert!(messaging::set_provider(&c, "other").is_err());

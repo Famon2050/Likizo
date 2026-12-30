@@ -1,5 +1,11 @@
 # What is new
 
+## 1.2.7
+
+- Njiwa SMS replaces SwalaSMS. Add your Njiwa key and sender name under Messages, Settings. WeSendSMS and the switch stay as they were.
+- Each person's text is followed until it reaches their phone.
+- A new Likizo logo and app icon.
+
 ## 1.2.6
 - New notifications: they update on their own, can be cleared, and have their own page.
 - Alerts for undelivered messages, backup problems, returns, upcoming leave and holidays.

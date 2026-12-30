@@ -1,7 +1,7 @@
 import { useState, ReactNode } from "react";
 import { ShieldCheck, Zap, TrendingUp, ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import markLogo from "../../assets/app-icon.webp";
+import markLogo from "../../assets/app-mark.webp";
 import savannaArt from "../../assets/bg/savanna.webp";
 import lightArt from "../../assets/bg/light.webp";
 import graphiteArt from "../../assets/bg/graphite.webp";

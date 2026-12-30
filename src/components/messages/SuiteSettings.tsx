@@ -86,7 +86,7 @@ function InboxServer() {
 
 const HELP: Record<Provider, string> = {
   wesend: "Create it in WeSendSMS with messages:write, messages:read and account:read.",
-  swalasms: "Create it in SwalaSMS, with a daily message limit. A sandbox key (swl_test_…) sends nothing and always reports delivered.",
+  njiwa: "Create it in Njiwa SMS with sms:send, sms:read and account:read. Use the live key (njw_live_…); a test key never sends.",
 };
 
 function SmsAccount({ provider, setup, onChanged }: { provider: Provider; setup: MessageSetup; onChanged: () => void }) {

@@ -149,7 +149,7 @@ fn a_retry_uses_the_same_key_and_never_claims_delivery() {
     assert_eq!(messaging::sms_outbox(&c).unwrap()[0].status, "accepted");
 
     let pending = messaging::pending_sms(&c).unwrap();
-    let found = vec![messaging::Checked { provider: pending[0].0.clone(), id: pending[0].1.clone(), status: client.submission(&pending[0].1).unwrap().status, reason: None }];
+    let found = vec![messaging::Checked { provider: pending[0].0.clone(), id: pending[0].1.clone(), found: client.submission(&pending[0].1).unwrap() }];
     messaging::record_statuses(&c, &found).unwrap();
     assert_eq!(messaging::sms_outbox(&c).unwrap()[0].status, "submitted");
 }

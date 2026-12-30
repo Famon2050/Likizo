@@ -188,7 +188,7 @@ pub fn retry_sms(state: State<'_>) -> Result<usize, String> {
 pub async fn refresh_sms<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<usize, String> {
     let (clients, pending) = app.state::<DbState>().read(|c| {
         let pending = messaging::pending_sms(c)?;
-        let clients: Vec<_> = [sms::WESEND, sms::SWALA].iter().filter_map(|p| messaging::client_for(c, p).ok()).collect();
+        let clients: Vec<_> = [sms::WESEND, sms::NJIWA].iter().filter_map(|p| messaging::client_for(c, p).ok()).collect();
         Ok((clients, pending))
     })?;
     let found = blocking(move || {
@@ -198,7 +198,7 @@ pub async fn refresh_sms<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<
         for (provider, id) in pending {
             let Some(client) = clients.iter().find(|c| c.id() == provider && !down.contains(&c.id())) else { continue };
             match client.submission(&id) {
-                Ok(s) => found.push(messaging::Checked { provider, id, status: s.status, reason: s.reason }),
+                Ok(s) => found.push(messaging::Checked { provider, id, found: s }),
                 Err(e) => { problem = Some(e.message().to_string()); down.push(client.id()); }
             }
         }

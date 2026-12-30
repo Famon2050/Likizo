@@ -65,6 +65,5 @@ Open a new terminal, or run:
 Then:
   cd likizo
   pnpm install
-  pnpm tauri icon assets/app-icon.svg
   pnpm tauri dev
 MSG

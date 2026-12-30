@@ -30,7 +30,7 @@ install-deb:
 	sudo apt install -y ./src-tauri/target/release/bundle/deb/Likizo_*_amd64.deb
 
 icons:
-	pnpm tauri icon assets/app-icon.svg
+	pnpm tauri icon assets/app-icon.png
 
 clean:
 	rm -rf node_modules dist src-tauri/target
