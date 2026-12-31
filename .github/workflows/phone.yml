@@ -1,0 +1,38 @@
+# Puts the phone app online at https://famon2050.github.io/Likizo/
+name: phone
+on:
+  push:
+    branches: [main]
+    paths: ["phone/**", ".github/workflows/phone.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: phone
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm phone:test
+      - run: pnpm phone:build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: phone/dist
+      - id: pages
+        uses: actions/deploy-pages@v4

@@ -9,6 +9,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "phone:dev": "vite --config phone/vite.config.ts",
+    "phone:build": "tsc -p phone && vite build --config phone/vite.config.ts",
+    "phone:test": "node --experimental-strip-types phone/test.mts",
     "tauri": "tauri"
   },
   "dependencies": {
