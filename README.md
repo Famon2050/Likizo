@@ -39,7 +39,7 @@ make lint                    # type check and Rust lint
 3. Wait for both jobs on the **Actions** tab to turn green.
 4. Try the update yourself, then ask the client to open **Settings > About and updates**.
 
-Installed copies update from the public `likizo-downloads` repository, so **this repository stays private**. First-time setup is in [docs/RELEASING.md](docs/RELEASING.md).
+The app downloads updates from this repository's Releases without signing in, so **updates only work while the repository is public**. First-time setup is in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Never commit
 

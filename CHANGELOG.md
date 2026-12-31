@@ -1,10 +1,9 @@
 # What is new
 
-## 1.3.0
+## 1.3.1
 
 - New Poster studio: A3, A4 or A5, portrait or landscape, eight designs, eight colour sets or your own, with a live preview, QR code and print.
 - Seven Google Form templates, including emergency leave, a Kiswahili leave request, return to work and staff feedback.
-- Updates now come from the Likizo downloads page.
 
 ## 1.2.9
 
