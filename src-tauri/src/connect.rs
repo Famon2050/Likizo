@@ -400,7 +400,10 @@ fn forms_access(c: &rusqlite::Connection) -> Result<(ClientConfig, String), Stri
 
 /// Makes the leave form in the officer's own Google account and connects it, ready to share.
 #[tauri::command]
-pub async fn create_leave_form<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<String, String> {
+pub async fn create_leave_form<R: tauri::Runtime>(app: tauri::AppHandle<R>, template: Option<String>) -> Result<String, String> {
+    let template = template.unwrap_or_else(|| "leave".into());
+    if !forms::TEMPLATES.contains(&template.as_str()) { return Err("Likizo does not have that form.".into()); }
+    let connects = forms::feeds_intake(&template);
     let (client, organisation, hr_email, types) = {
         let state = app.state::<DbState>();
         state.require_user()?;
@@ -409,14 +412,20 @@ pub async fn create_leave_form<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> R
             Ok((client_config(c)?, setting(c, "org_name"), setting(c, "org_email"), types))
         })?
     };
-    let (tokens, nonce) = browser_flow(&app, client.clone(), google::CREATE_SCOPES, true).await?;
+    let (tokens, nonce) = browser_flow(&app, client.clone(), google::CREATE_SCOPES, connects).await?;
     if !tokens.scope.split(' ').any(|s| s.ends_with("/auth/drive.file")) {
         return Err("Google was not allowed to make the form. Try again and tick the box for files used with this app.".into());
+    }
+    if !connects {
+        // only made, not connected: the leave form already in use stays as it is
+        let access = tokens.access_token.clone();
+        let form = blocking(move || forms::create_form(&Endpoints::default().forms, &access, &template, &forms::Plan { organisation: &organisation, hr_email: &hr_email, leave_types: &types })).await?;
+        return Ok(form.link);
     }
     let refresh = tokens.refresh_token.clone().ok_or("Google did not give lasting access. Try again.")?;
     let who = google::identity(tokens.id_token.as_deref().unwrap_or(""), &client.id, &nonce, chrono::Utc::now().timestamp())?;
     let access = tokens.access_token.clone();
-    let form = blocking(move || forms::create_form(&Endpoints::default().forms, &access, &forms::Plan { organisation: &organisation, hr_email: &hr_email, leave_types: &types })).await?;
+    let form = blocking(move || forms::create_form(&Endpoints::default().forms, &access, &template, &forms::Plan { organisation: &organisation, hr_email: &hr_email, leave_types: &types })).await?;
     app.state::<DbState>().read(|c| {
         put_setting(c, "google_refresh_token", &refresh)?;
         put_setting(c, "google_forms_email", &who.email)?;

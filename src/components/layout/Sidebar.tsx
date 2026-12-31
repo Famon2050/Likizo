@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { ChartPie, LayoutDashboard, Users, Inbox, FileText, Calendar, CalendarDays, UserMinus, Scale, Mail, BarChart2, Upload, Shield, Settings } from "lucide-react";
+import { ChartPie, LayoutDashboard, Users, Inbox, FileText, Calendar, CalendarDays, UserMinus, Scale, Mail, BarChart2, Upload, Shield, Settings, Megaphone } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { STEPS, useTour } from "../../lib/tour";
 import appIcon from "../../assets/app-mark.webp";
@@ -14,6 +14,7 @@ const navItems = [
   { name: "Absence", path: "/absence", icon: UserMinus },
   { name: "Balances", path: "/balances", icon: Scale },
   { name: "Messages", path: "/messages", icon: Mail },
+  { name: "Posters", path: "/posters", icon: Megaphone },
   { name: "Reports", path: "/reports", icon: BarChart2 },
   { name: "Analytics", path: "/analytics", icon: ChartPie },
   { name: "Import", path: "/import", icon: Upload },

@@ -8,7 +8,7 @@ fn plan(types: &[String]) -> forms::Plan<'_> { forms::Plan { organisation: "Pwan
 #[test]
 fn the_form_has_three_pages_and_the_questions_likizo_reads() {
     let types = vec!["Annual".to_string(), "Sick".to_string()];
-    let requests = forms::leave_form(&plan(&types));
+    let requests = forms::template_requests("leave", &plan(&types));
     let items: Vec<_> = requests.iter().filter_map(|r| r.pointer("/createItem/item")).collect();
     assert_eq!(items.iter().filter(|i| i.get("pageBreakItem").is_some()).count(), 2);
     for (n, r) in requests.iter().filter(|r| r.get("createItem").is_some()).enumerate() {
@@ -50,12 +50,31 @@ fn a_form_is_created_filled_published_and_read_back() {
     let made = r#"{"formId":"abcdefghijklmnopqrstuvwxyz0123","info":{"title":"Pwani leave request"},"responderUri":"https://example/viewform"}"#;
     let (base, server) = google(vec![made, "{}", "{}", made]);
     let types = vec!["Annual".to_string()];
-    let form = forms::create_form(&base, "token", &plan(&types)).unwrap();
+    let form = forms::create_form(&base, "token", "leave", &plan(&types)).unwrap();
     assert_eq!((form.id.as_str(), form.link.as_str()), (id, "https://example/viewform"));
     let seen = server.join().unwrap();
     assert!(seen[0].starts_with("POST /v1/forms "), "{}", seen[0]);
     assert!(seen[1].contains(":batchUpdate") && seen[1].contains("DROP_DOWN"));
     assert!(seen[2].contains(":setPublishSettings") && seen[2].contains("isAcceptingResponses"));
     assert!(seen[3].starts_with("GET "));
-    assert!(forms::create_form(&base, "token", &plan(&[])).is_err());
+    assert!(forms::create_form(&base, "token", "leave", &plan(&[])).is_err());
+}
+
+#[test]
+fn every_template_builds_and_the_swahili_one_fills_intake_by_itself() {
+    let types = vec!["Annual".to_string()];
+    for name in forms::TEMPLATES {
+        let requests = forms::template_requests(name, &plan(&types));
+        let asks_email = requests.iter().any(|r| r.get("updateSettings").is_some());
+        assert_eq!(asks_email, name != "feedback", "{name}");
+        assert!(requests.iter().filter(|r| r.get("createItem").is_some()).count() >= 3, "{name}");
+    }
+    for name in ["quick", "swahili"] {
+        let questions: Vec<forms::Question> = forms::template_requests(name, &plan(&types)).iter().filter_map(|r| {
+            r.pointer("/createItem/item/title").and_then(|t| t.as_str()).map(|t| forms::Question { id: t.to_string(), title: t.to_string() })
+        }).collect();
+        let map = forms::guess(&questions);
+        assert!([&map.staff_no, &map.leave_type, &map.start, &map.end, &map.reason].iter().all(|q| !q.is_empty()), "{name}: {map:?}");
+    }
+    assert!(forms::create_form("http://127.0.0.1:9", "token", "nonsense", &plan(&types)).is_err());
 }

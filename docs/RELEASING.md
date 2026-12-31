@@ -2,7 +2,7 @@
 
 You do the setup once. After that, a new version is one command.
 
-**The repository is public, so pushing this code makes it public.** Releases must be public for the app to download them.
+The code stays in the private repository `Likizo`. The installers are published to a second, public repository, `likizo-downloads`, which holds no code. The app updates from there. Anyone who has the link can download an installer, but none of your code or anyone's records.
 
 ## 1. Make the signing key (once)
 
@@ -39,6 +39,14 @@ Repository **Settings > Secrets and variables > Actions**.
 | Secret | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | the password |
 | Secret | `GOOGLE_CLIENT_ID` | from step 2 |
 | Secret | `GOOGLE_CLIENT_SECRET` | from step 2 |
+
+## The downloads repository (once)
+
+1. At https://github.com/new make a **public** repository named `likizo-downloads` and tick **Add a README file**.
+2. At https://github.com/settings/personal-access-tokens/new make a token: repository access **Only select repositories** > `likizo-downloads`, permission **Contents: Read and write**.
+3. In the private `Likizo` repository, add it as the secret `RELEASES_TOKEN`.
+
+The token expires on the date you choose. When a release fails with "Bad credentials", make a new one.
 
 ## 4. First release
 

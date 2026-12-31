@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider, Outlet, Navigate } from "react-rou
 import { useAuthStore } from "./lib/store";
 import { AppLayout } from "./components/layout/AppLayout";
 import { Dashboard } from "./pages/Dashboard";
+import { Posters } from "./pages/Posters";
 import { Gallery } from "./pages/Gallery";
 import { SetupWizard } from "./pages/SetupWizard";
 import { ForgotPassword } from "./pages/ForgotPassword";
@@ -178,6 +179,7 @@ const router = createBrowserRouter([
           { path: "messages/:suite", element: <MessageSuite /> },
           { path: "emails", element: <Navigate to="/messages" replace /> },
           { path: "reports", element: <Reports /> },
+          { path: "posters", element: <Posters /> },
           { path: "analytics", element: <Analytics /> },
           { path: "import", element: <Import /> },
           { path: "audit", element: <Audit /> },

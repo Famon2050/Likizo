@@ -117,8 +117,24 @@ pub struct Plan<'a> {
     pub leave_types: &'a [String],
 }
 
-/// The changes that turn an empty form into the leave form: three pages with checked questions.
-pub fn leave_form(plan: &Plan) -> Vec<Value> {
+/// The forms Likizo can make. The first three feed Intake; answers to the others are read in Google.
+pub const TEMPLATES: [&str; 7] = ["leave", "quick", "swahili", "cancel", "return", "details", "feedback"];
+pub fn feeds_intake(template: &str) -> bool { matches!(template, "leave" | "quick" | "swahili") }
+
+fn heading(template: &str) -> &'static str {
+    match template {
+        "quick" => "emergency leave",
+        "swahili" => "ombi la likizo",
+        "cancel" => "change or cancel leave",
+        "return" => "return to work",
+        "details" => "staff details update",
+        "feedback" => "staff feedback",
+        _ => "leave request",
+    }
+}
+
+/// The changes that turn an empty form into the chosen template.
+pub fn template_requests(template: &str, plan: &Plan) -> Vec<Value> {
     let text = |title: &str, help: &str, required: bool, paragraph: bool| json!({ "title": title, "description": help, "questionItem": { "question": { "required": required, "textQuestion": { "paragraph": paragraph } } } });
     let date = |title: &str, help: &str| json!({ "title": title, "description": help, "questionItem": { "question": { "required": true, "dateQuestion": { "includeYear": true } } } });
     let choice = |title: &str, help: &str, kind: &str, options: &[String]| json!({ "title": title, "description": help, "questionItem": { "question": { "required": true, "choiceQuestion": { "type": kind, "options": options.iter().map(|o| json!({ "value": o })).collect::<Vec<_>>() } } } });
@@ -126,7 +142,54 @@ pub fn leave_form(plan: &Plan) -> Vec<Value> {
     let list = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     let evidence = if plan.hr_email.is_empty() { "Give the file to HR.".to_string() } else { format!("Email the file to {} with \"leave\" in the subject.", plan.hr_email) };
 
-    let items = vec![
+    let who = || vec![
+        text("Staff number", "As printed on your staff ID.", true, false),
+        text("Full name", "As it appears in your employment records.", true, false),
+    ];
+    let org = plan.organisation;
+    let (about, items): (String, Vec<Value>) = match template {
+        "quick" => (format!("For sudden leave from {org}. Send it as soon as you can, then tell your supervisor."), [who(), vec![
+            choice("Leave type", "", "DROP_DOWN", plan.leave_types),
+            date("Start date", "Your first day away."),
+            date("End date", "Your best guess is fine."),
+            text("Reason", "One line is enough.", true, true),
+            text("Phone number while away", "", true, false),
+        ]].concat()),
+        "swahili" => (format!("Omba likizo kutoka {org}. Utapata namba ya kumbukumbu baada ya HR kupokea."), vec![
+            text("Namba ya mfanyakazi", "Kama ilivyo kwenye kitambulisho chako.", true, false),
+            text("Jina kamili", "Kama lilivyo kwenye kumbukumbu za kazi.", true, false),
+            choice("Aina ya likizo", "", "DROP_DOWN", plan.leave_types),
+            date("Kuanzia tarehe", "Siku yako ya kwanza ya likizo."),
+            date("Hadi tarehe", "Siku yako ya mwisho ya likizo."),
+            text("Sababu", "Maelezo mafupi yanatosha.", true, true),
+            text("Atakayekusaidia kazi", "Jina la mfanyakazi mwenzako.", false, false),
+            choice("Tamko", "", "CHECKBOX", &list(&["Maelezo niliyotoa ni ya kweli, na naelewa likizo haijaidhinishwa hadi HR ithibitishe."])),
+        ]),
+        "cancel" => (format!("Change or cancel leave you already asked {org} for."), [who(), vec![
+            text("Reference number", "If you have it.", false, false),
+            date("Original start date", ""),
+            choice("What do you want to do?", "", "RADIO", &list(&["Cancel the leave", "Move it to new dates", "Make it shorter", "Make it longer"])),
+            text("New dates", "Leave empty when cancelling.", false, false),
+            text("Reason", "", true, true),
+        ]].concat()),
+        "return" => (format!("Tell {org} you are back at work."), [who(), vec![
+            date("Date you returned", ""),
+            choice("Did you return on the planned day?", "", "RADIO", &list(&["Yes", "No, earlier", "No, later"])),
+            text("Anything HR should know?", "", false, true),
+        ]].concat()),
+        "details" => (format!("Keep your records at {org} up to date. Fill in only what has changed."), [who(), vec![
+            text("New phone number", "", false, false),
+            text("New email address", "", false, false),
+            text("New home address", "", false, true),
+            text("Emergency contact name", "", false, false),
+            text("Emergency contact phone", "", false, false),
+        ]].concat()),
+        "feedback" => (format!("Tell {org} what is working and what is not. Your name is not asked."), vec![
+            choice("How are things at work?", "", "RADIO", &list(&["Very good", "Good", "Fair", "Poor"])),
+            text("What is working well?", "", false, true),
+            text("What should change?", "", false, true),
+        ]),
+        _ => (format!("Request leave from {org}. It takes about two minutes. You will get a reference number once HR has received it."), vec![
         text("Staff number", "As printed on your staff ID.", true, false),
         text("Full name", "As it appears in your employment records.", true, false),
         page("Your leave", "Choose the dates you will be away. Weekends and public holidays are worked out for you."),
@@ -139,22 +202,25 @@ pub fn leave_form(plan: &Plan) -> Vec<Value> {
         text("Phone number while away", "In case something urgent comes up.", false, false),
         choice("Do you have a supporting document?", &format!("A doctor's note or receipt, if your leave needs one. {evidence}"), "RADIO", &list(&["Yes, I will send it to HR", "No, none is needed"])),
         choice("Declaration", "", "CHECKBOX", &list(&["The details above are true, and I understand that leave is not approved until HR confirms it."])),
-    ];
-    let mut requests = vec![
-        json!({ "updateFormInfo": { "info": { "description": format!("Request leave from {}. It takes about two minutes. You will get a reference number once HR has received it.", plan.organisation) }, "updateMask": "description" } }),
-        json!({ "updateSettings": { "settings": { "emailCollectionType": "VERIFIED" }, "updateMask": "emailCollectionType" } }),
-    ];
+        ]),
+    };
+    let mut requests = vec![json!({ "updateFormInfo": { "info": { "description": about }, "updateMask": "description" } })];
+    if template != "feedback" {
+        requests.push(json!({ "updateSettings": { "settings": { "emailCollectionType": "VERIFIED" }, "updateMask": "emailCollectionType" } }));
+    }
     requests.extend(items.into_iter().enumerate().map(|(i, item)| json!({ "createItem": { "item": item, "location": { "index": i } } })));
     requests
 }
 
 /// Creates the form in the connected account, fills it and opens it for answers.
-pub fn create_form(base: &str, access_token: &str, plan: &Plan) -> Result<Form, String> {
-    if plan.leave_types.is_empty() { return Err("Add at least one leave type first.".into()); }
-    let title = if plan.organisation.is_empty() { "Leave request".to_string() } else { format!("{} leave request", plan.organisation) };
+pub fn create_form(base: &str, access_token: &str, template: &str, plan: &Plan) -> Result<Form, String> {
+    if !TEMPLATES.contains(&template) { return Err("Likizo does not have that form.".into()); }
+    if plan.leave_types.is_empty() && feeds_intake(template) { return Err("Add at least one leave type first.".into()); }
+    let title = if plan.organisation.is_empty() { heading(template).to_string() } else { format!("{} {}", plan.organisation, heading(template)) };
+    let title = title.chars().next().map(|c| c.to_uppercase().collect::<String>() + &title[c.len_utf8()..]).unwrap_or_default();
     let made = post(base, access_token, &json!({ "info": { "title": title, "documentTitle": title } }))?;
     let id = form_id(made.get("formId").and_then(Value::as_str).ok_or("Google sent no form.")?)?;
-    post(&format!("{base}/{id}:batchUpdate"), access_token, &json!({ "requests": leave_form(plan) }))?;
+    post(&format!("{base}/{id}:batchUpdate"), access_token, &json!({ "requests": template_requests(template, plan) }))?;
     post(&format!("{base}/{id}:setPublishSettings"), access_token, &json!({ "publishSettings": { "publishState": { "isPublished": true, "isAcceptingResponses": true } }, "updateMask": "publishState" }))?;
     fetch_form(base, &id, access_token)
 }

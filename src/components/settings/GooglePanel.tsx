@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Link } from "react-router-dom";
 import { Check, Copy, Download, Image as ImageIcon, MessageCircle, Printer, Sparkles } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
@@ -17,11 +18,16 @@ const FIELDS: { key: keyof Mapping; label: string }[] = [
   { key: "reason", label: "Reason" },
 ];
 
-const PAGES = [
-  ["About you", "Staff number, full name, checked email address"],
-  ["Your leave", "Leave type from your list, start and end dates, reason"],
-  ["Before you send", "Who covers, phone, supporting document, declaration"],
+const TEMPLATES = [
+  { id: "leave", name: "Leave request", text: "Three pages, with cover and declaration" },
+  { id: "quick", name: "Emergency leave", text: "One short page for sudden leave" },
+  { id: "swahili", name: "Ombi la likizo", text: "The leave request in Kiswahili" },
+  { id: "cancel", name: "Change or cancel", text: "For leave already asked for" },
+  { id: "return", name: "Return to work", text: "Staff say they are back" },
+  { id: "details", name: "Staff details", text: "New phone, address or next of kin" },
+  { id: "feedback", name: "Staff feedback", text: "Anonymous, no email collected" },
 ];
+const FEEDS_INTAKE = ["leave", "quick", "swahili"];
 
 function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: ReactNode }) {
   return (
@@ -47,6 +53,8 @@ export function GooglePanel() {
   const [done, setDone] = useState("");
   const [busy, setBusy] = useState("");
   const [showing, setShowing] = useState(false);
+  const [template, setTemplate] = useState("leave");
+  const [other, setOther] = useState("");
 
   const load = useCallback(async () => {
     const s = await invoke<GoogleStatus>("get_google_status");
@@ -90,26 +98,35 @@ export function GooglePanel() {
         </Button>
       </Step>}
 
-      <Step n={step + 1} title="Make your leave form" done={!!status.form}>
-        <ol className="grid grid-cols-3 gap-2" aria-label="Pages of the form">
-          {PAGES.map(([title, text], i) => (
-            <li key={title} className="rounded-xl border border-ink-200 overflow-hidden">
-              <div aria-hidden className="h-1.5 bg-brand-primary" />
-              <div className="p-3">
-                <p className="text-micro text-ink-500">Page {i + 1}</p>
-                <p className="text-body font-semibold text-ink-900">{title}</p>
-                <p className="text-micro text-ink-700">{text}</p>
-              </div>
-            </li>
+      <Step n={step + 1} title="Make a form" done={!!status.form}>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Form template">
+          {TEMPLATES.map((t) => (
+            <button key={t.id} type="button" role="radio" aria-checked={template === t.id} onClick={() => { setTemplate(t.id); setOther(""); }}
+              className="rounded-xl border border-ink-200 p-3 text-left hover:bg-ink-50 aria-checked:border-emerald-500 aria-checked:ring-2 aria-checked:ring-emerald-500">
+              <span className="block text-body font-semibold text-ink-900">{t.name}</span>
+              <span className="block text-micro text-ink-700">{t.text}</span>
+            </button>
           ))}
-        </ol>
+        </div>
+        <p className="text-body-sm text-ink-500">{FEEDS_INTAKE.includes(template) ? "Answers to this form arrive in Intake." : "Answers to this form are read in Google. Your leave form stays connected."}</p>
         <div className="flex flex-wrap gap-2">
           <Button disabled={!ready || busy !== ""} isLoading={busy === "create"} onClick={() => {
-            if (status.form && !window.confirm("Make a new form and use it instead of the current one? The old form stays in your Google account.")) return;
-            run("create", async () => { await invoke("create_leave_form"); return "Your form is made and connected. Share it below."; });
-          }}><Sparkles className="w-4 h-4" /> {status.form ? "Make a new form" : "Create my leave form"}</Button>
+            const connects = FEEDS_INTAKE.includes(template);
+            if (connects && status.form && !window.confirm("Make a new form and use it instead of the current one? The old form stays in your Google account.")) return;
+            run("create", async () => {
+              const made = await invoke<string>("create_leave_form", { template });
+              setOther(connects ? "" : made);
+              return connects ? "Your form is made and connected. Share it below." : "Your form is made. Copy its link here.";
+            });
+          }}><Sparkles className="w-4 h-4" /> Create this form</Button>
           {waiting && <Button variant="ghost" onClick={() => { invoke("google_cancel").catch(() => {}); }}>Cancel</Button>}
         </div>
+        {other && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-ink-50 px-3 py-2">
+            <span className="flex-1 min-w-0 break-all text-body-sm text-ink-700">{other}</span>
+            <Button variant="secondary" size="sm" onClick={() => copy(other, "Link copied.")}><Copy className="w-4 h-4" /> Copy link</Button>
+          </div>
+        )}
         <p className="text-body-sm text-ink-500">{ready ? "Google opens in your browser. Choose your account and allow Likizo to manage the form it makes. It cannot see your other files." : "Finish step 1 first."}</p>
 
         {!builtIn && <details className="rounded-xl border border-ink-200 p-3">
@@ -140,7 +157,8 @@ export function GooglePanel() {
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => copy(link, "Link copied.")}><Copy className="w-4 h-4" /> Copy link</Button>
                   <Button variant="secondary" onClick={() => copy(invite, "Message copied. Paste it in your WhatsApp group.")}><MessageCircle className="w-4 h-4" /> Copy WhatsApp message</Button>
-                  <Button variant="secondary" onClick={() => setShowing(true)}><Printer className="w-4 h-4" /> Poster with QR code</Button>
+                  <Button variant="secondary" onClick={() => setShowing(true)}><Printer className="w-4 h-4" /> Quick poster</Button>
+                  <Link to="/posters" className="self-center text-body-sm font-semibold underline text-ink-700">Design your own poster</Link>
                   <Button variant="secondary" disabled={busy !== ""} onClick={() => savePicture("leave-form-header.png", headerPicture(organisation))}><ImageIcon className="w-4 h-4" /> Save header picture</Button>
                 </div>
               </>
