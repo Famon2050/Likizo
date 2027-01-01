@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Download, Printer, Shuffle } from "lucide-react";
+import { Download, Printer, Shuffle, Upload } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { PageHeader } from "../components/ui/PageHeader";
 import { LoadError, Notice } from "../components/ui/States";
+import { ImportedPoster } from "../components/share/ImportedPoster";
 import { FileViewer } from "../components/share/FileViewer";
-import { draw, FONTS, LAYOUTS, OCCASIONS, PALETTES, PAPERS, size, type Design, type Words } from "../lib/studio";
+import { draw, FONTS, LAYOUTS, OCCASIONS, openPoster, PALETTES, PAPERS, size, type Design, type Words } from "../lib/studio";
 import type { GoogleStatus } from "../lib/google";
 
 const KEEP = "likizo_poster";
@@ -42,6 +43,8 @@ export function Posters() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const [imported, setImported] = useState<{ src: string; wide: boolean; name: string; n: number } | null>(null);
+  const [formLink, setFormLink] = useState("");
 
   const set = (change: Partial<Design>) => { setDone(""); setDesign((d) => ({ ...d, ...change })); };
   const say = (change: Partial<Words>) => { setDone(""); setDesign((d) => ({ ...d, words: { ...d.words, ...change } })); };
@@ -52,6 +55,7 @@ export function Posters() {
       const get = (k: string) => rows.find((r) => r.key === k)?.value ?? "";
       setLogo(get("org_logo") || null);
       const form = await invoke<GoogleStatus>("get_google_status").then((s) => s?.form?.link ?? "").catch(() => "");
+      setFormLink(form);
       setDesign((d) => ({ ...d, organisation: d.organisation || get("org_name"), words: { ...d.words, link: d.words.link || form } }));
       setReady(true);
     })();
@@ -79,6 +83,18 @@ export function Posters() {
     const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
     set({ layout: pick(LAYOUTS).id, colours: pick(PALETTES), font: pick(FONTS).id });
   };
+  const bringIn = async (file: File | undefined) => {
+    if (!file) return;
+    setError(""); setDone("");
+    try { const open = await openPoster(file); setImported((p) => ({ ...open, name: file.name, n: (p?.n ?? 0) + 1 })); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  };
+  const importButton = (
+    <label className="inline-flex items-center gap-2 h-9 px-4 rounded-lg border border-ink-200 text-body font-medium text-ink-900 cursor-pointer hover:bg-ink-100 focus-within:ring-2 focus-within:ring-emerald-500">
+      <Upload className="w-4 h-4" /> Import a poster
+      <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" className="sr-only" onChange={(e) => { bringIn(e.target.files?.[0]); e.target.value = ""; }} />
+    </label>
+  );
   const [w, h] = size(design.paper, design.orientation);
   const colour = (key: "a" | "b" | "paper" | "ink", label: string) => (
     <label className="flex items-center gap-2 text-body-sm text-ink-700">
@@ -93,10 +109,12 @@ export function Posters() {
 
   return (
     <div className="pb-10">
-      <PageHeader title="Poster studio" subtitle="Pick a design, type your words, then save or print." />
+      <PageHeader title="Poster studio" subtitle={imported ? "Check your poster, add a code if you like, then print." : "Pick a design or import a finished poster, then save or print."} />
+      <div className="mb-4">{importButton}</div>
       {error && <div className="mb-4"><LoadError message={error} /></div>}
       {done && <div className="mb-4"><Notice kind="ok">{done}</Notice></div>}
-      <div className="flex flex-col xl:flex-row gap-5 items-start">
+      {imported && <ImportedPoster key={imported.n} source={imported.src} wide={imported.wide} fileName={imported.name} formLink={formLink} onClose={() => setImported(null)} />}
+      <div className={imported ? "hidden" : "flex flex-col xl:flex-row gap-5 items-start"}>
         <div className="w-full xl:w-[380px] shrink-0 space-y-4">
           <section className="card p-4 space-y-3" aria-label="Words">
             <label className="flex flex-col gap-1.5 text-label font-medium text-ink-700">Occasion

@@ -23,6 +23,7 @@ pub mod inbox;
 pub mod messaging;
 pub mod notifications;
 pub mod people;
+pub mod phone;
 pub mod policy;
 pub mod reports;
 pub mod seed;
@@ -902,6 +903,11 @@ pub fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builde
             share_commands::email_report,
             share_commands::document_content,
             share_commands::mail_attachment_content,
+            phone::phone_status,
+            phone::phone_start_link,
+            phone::phone_check_link,
+            phone::phone_send,
+            phone::phone_unlink,
             share_commands::print_page,
             share_commands::save_picture,
             connect::create_leave_form,

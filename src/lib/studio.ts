@@ -247,3 +247,98 @@ export async function draw(d: Design, logo: string | null): Promise<string> {
   write(ctx, body, main, s.mainInk, family, d.align);
   return canvas.toDataURL("image/png");
 }
+
+/* ---- ready-made posters ---- */
+
+export const CORNERS = [
+  { id: "br", name: "Bottom right" },
+  { id: "bl", name: "Bottom left" },
+  { id: "bc", name: "Bottom centre" },
+  { id: "tr", name: "Top right" },
+  { id: "tl", name: "Top left" },
+] as const;
+
+export interface Imported {
+  paper: Paper;
+  orientation: Orientation;
+  /** "whole" keeps every part of the picture with white margins; "fill" covers the page and trims. */
+  fit: "whole" | "fill";
+  /** Empty link means the poster is printed as it is. */
+  link: string;
+  caption: string;
+  corner: (typeof CORNERS)[number]["id"];
+  /** Code width as a share of the short side of the page. */
+  code: number;
+}
+
+/** Where the picture lands on the page. */
+export function place(iw: number, ih: number, W: number, H: number, fit: Imported["fit"]): Box {
+  const scale = (fit === "fill" ? Math.max : Math.min)(W / iw, H / ih);
+  return { x: (W - iw * scale) / 2, y: (H - ih * scale) / 2, w: iw * scale, h: ih * scale };
+}
+
+/** The white plate that holds the code, always fully on the page. */
+export function plate(W: number, H: number, share: number, corner: Imported["corner"], captioned: boolean): Box & { code: number; margin: number } {
+  const short = Math.min(W, H), code = short * Math.min(0.45, Math.max(0.1, share)), pad = code * 0.07;
+  const w = code + 2 * pad, h = w + (captioned ? code * 0.17 : 0), margin = short * 0.035;
+  const x = corner.endsWith("l") ? margin : corner.endsWith("c") ? (W - w) / 2 : W - w - margin;
+  return { x, y: corner.startsWith("t") ? margin : H - h - margin, w, h, code, margin };
+}
+
+export async function drawImported(src: string, o: Imported): Promise<string> {
+  const img = await picture(src);
+  if (!img?.width) throw new Error("That picture could not be opened.");
+  const family = FONTS[0].family;
+  await document.fonts.load(`800 40px ${family}`).catch(() => []);
+  const [W, H] = size(o.paper, o.orientation);
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d")!;
+  fill(ctx, { x: 0, y: 0, w: W, h: H }, "#ffffff");
+  ctx.imageSmoothingQuality = "high";
+  const at = place(img.width, img.height, W, H, o.fit);
+  ctx.drawImage(img, at.x, at.y, at.w, at.h);
+  const link = o.link.trim();
+  if (link) {
+    const p = plate(W, H, o.code, o.corner, !!o.caption.trim()), pad = (p.w - p.code) / 2;
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.3)"; ctx.shadowBlur = p.code * 0.08;
+    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, p.h, p.code * 0.06); ctx.fill();
+    ctx.restore();
+    const code = document.createElement("canvas");
+    await QRCode.toCanvas(code, link, { width: Math.round(p.code), margin: 2, color: { dark: "#0d1b3d", light: "#ffffff" } });
+    ctx.drawImage(code, p.x + pad, p.y + pad, p.code, p.code);
+    if (o.caption.trim()) write(ctx, [{ text: o.caption, size: p.code * 0.1, weight: 800, gap: 0 }], { x: p.x + pad, y: p.y + pad + p.code, w: p.code, h: p.h - p.code - pad * 1.5 }, "#0d1b3d", family, "center");
+  }
+  return canvas.toDataURL("image/png");
+}
+
+/** Reads a chosen file (picture, or the first page of a PDF) as a picture. */
+export async function openPoster(file: File): Promise<{ src: string; wide: boolean }> {
+  if (file.size > 20 * 1024 * 1024) throw new Error("Choose a file under 20 MB.");
+  const name = file.name.toLowerCase();
+  let src: string;
+  if (name.endsWith(".pdf")) {
+    const pdf = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    pdf.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
+    const doc = await pdf.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+    const page = await doc.getPage(1);
+    const one = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(6, 2480 / Math.max(one.width, one.height)) });
+    const canvas = document.createElement("canvas");
+    canvas.width = viewport.width; canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext("2d")!, viewport }).promise;
+    src = canvas.toDataURL("image/png");
+    await doc.destroy();
+  } else if (/\.(png|jpe?g|webp)$/.test(name)) {
+    src = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("That file could not be read."));
+      reader.readAsDataURL(file);
+    });
+  } else throw new Error("Choose a PNG, JPG, WEBP or PDF poster.");
+  const img = await picture(src);
+  if (!img?.width) throw new Error("That picture is damaged or is not really a picture.");
+  return { src, wide: img.width > img.height };
+}

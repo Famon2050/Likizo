@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Check } from "lucide-react";
 import { useAuthStore } from "../lib/store";
 import { RecoveryPanel } from "../components/settings/RecoveryPanel";
+import { PhonePanel } from "../components/settings/PhonePanel";
 import { GoogleLink } from "../components/settings/GoogleLink";
 import type { SetupState } from "../lib/setup";
 import type { GoogleStatus } from "../lib/google";
@@ -20,7 +21,7 @@ interface Activity {
   recent: { action: string; details: string; at: string }[];
 }
 
-const TABS = ["overview", "details", "security", "appearance"];
+const TABS = ["overview", "details", "security", "phone", "appearance"];
 const sentence = (code: string) => code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, " ");
 const day = (iso: string) => (iso ? formatDay(iso) : "");
 
@@ -201,6 +202,7 @@ export function Profile() {
         { id: "overview", label: "Overview", content: overview },
         { id: "details", label: "Edit details", content: detailsForm },
         { id: "security", label: "Security", content: security },
+        { id: "phone", label: "Phone", content: <PhonePanel /> },
         { id: "appearance", label: "Appearance", content: <div className="card p-5 max-w-4xl"><Appearance /></div> },
       ]} />
     </div>

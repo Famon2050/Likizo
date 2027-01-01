@@ -1,5 +1,10 @@
 # What is new
 
+## 1.4.0
+
+- Likizo on your phone: link it under your name, then Phone, by scanning a code. See staff, balances, who is away and what is waiting, even without internet.
+- Poster studio can import a finished poster (picture or PDF), add a QR code if you like, and print it.
+
 ## 1.3.1
 
 - New Poster studio: A3, A4 or A5, portrait or landscape, eight designs, eight colour sets or your own, with a live preview, QR code and print.

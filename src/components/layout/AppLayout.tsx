@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useAuthStore } from "../../lib/store";
+import { usePhoneSync } from "../../lib/usePhoneSync";
 import { useBackground } from "../../lib/useBackground";
 import { useIdleSignOut } from "../../lib/useIdleSignOut";
 import { LifeBuoy } from "lucide-react";
@@ -64,6 +65,7 @@ export function AppLayout() {
   }, [setUser]));
 
   useBackground();
+  usePhoneSync();
 
   return (
     <div className="flex h-screen w-full p-3 gap-3 overflow-hidden">

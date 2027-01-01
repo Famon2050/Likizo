@@ -620,7 +620,7 @@ const EDITABLE_SETTINGS: [&str; 20] = [
     "email_signature", "sms_signature",
 ];
 
-const SECRET_SETTINGS: [&str; 6] = ["wesend_token", "njiwa_token", "swala_token", "auto_backup_passphrase", "google_client_secret", "google_refresh_token"];
+const SECRET_SETTINGS: [&str; 8] = ["phone_link", "phone_pending", "wesend_token", "njiwa_token", "swala_token", "auto_backup_passphrase", "google_client_secret", "google_refresh_token"];
 
 pub fn get_settings(conn: &Connection) -> Result<Vec<SettingUpdate>, String> {
     let mut stmt = conn.prepare("SELECT key, value FROM settings WHERE deleted_at IS NULL").map_err(|e| e.to_string())?;
