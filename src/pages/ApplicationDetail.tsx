@@ -7,6 +7,7 @@ import { ArrowLeft, Check, X, ArrowRight, Ban, CalendarClock, CheckCircle2, XCir
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { StatusPill } from "../components/ui/StatusPill";
+import { ApprovalCard } from "../components/ApprovalCard";
 import { Face } from "../components/ui/Face";
 import { FileViewer } from "../components/share/FileViewer";
 import { statusTone as tone, spanDays } from "../lib/status";
@@ -153,6 +154,8 @@ export function ApplicationDetail() {
           <Button variant="ghost" size="sm" onClick={() => navigate(`/employees/${app.employee_id}?tab=documents`)}><FileText className="w-3 h-3" /> Add a document</Button>
         </div>
       </header>
+
+      <ApprovalCard applicationId={app.id} waiting={app.status === "Registered"} onChange={load} />
 
       {viewing && <FileViewer title="Document" load={() => invoke<Shown>("document_content", { id: viewing })} onClose={() => setViewing("")} />}
 

@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useAuthStore } from "../../lib/store";
 import { useDriveSync } from "../../lib/useDriveSync";
+import { useApprovalSync } from "../../lib/useApprovalSync";
 import { usePhoneSync } from "../../lib/usePhoneSync";
 import { useBackground } from "../../lib/useBackground";
 import { useIdleSignOut } from "../../lib/useIdleSignOut";
@@ -67,6 +68,7 @@ export function AppLayout() {
 
   useBackground();
   usePhoneSync();
+  useApprovalSync();
   useDriveSync();
 
   return (

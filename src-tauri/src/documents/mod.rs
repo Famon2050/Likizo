@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
 pub const MAX_BYTES: usize = 10 * 1024 * 1024;
-pub const KINDS: [&str; 4] = ["Doctor's note", "Receipt", "Application letter", "Other"];
+pub const KINDS: [&str; 5] = ["Doctor's note", "Receipt", "Application letter", "Other", "Approval record"];
 /// Only ordinary documents and pictures: nothing that runs when opened.
 const ALLOWED: [&str; 11] = ["pdf", "png", "jpg", "jpeg", "webp", "heic", "doc", "docx", "xls", "xlsx", "txt"];
 

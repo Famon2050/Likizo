@@ -1,7 +1,7 @@
 {
   "name": "likizo",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "type": "module",
   "packageManager": "pnpm@9.15.0",
   "scripts": {
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "phone:dev": "vite --config phone/vite.config.ts",
     "phone:build": "tsc -p phone && vite build --config phone/vite.config.ts",
-    "phone:test": "node --experimental-strip-types phone/test.mts",
+    "phone:test": "node --experimental-strip-types phone/test.mts && node --experimental-strip-types approvals/test.mts",
     "tauri": "tauri"
   },
   "dependencies": {

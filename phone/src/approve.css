@@ -1,0 +1,16 @@
+.approval { max-width: 460px; margin: 0 auto; min-height: 100dvh; align-content: start; padding-top: max(28px, env(safe-area-inset-top)); }
+.approval > h1, .approval > p { text-align: center; }
+.from { font-weight: 700; color: var(--accent); }
+.stack { display: grid; gap: 12px; }
+.leave { display: grid; gap: 10px; padding: 22px; border: 1px solid var(--line); border-top: 8px solid var(--accent); border-radius: 22px; background: var(--card); box-shadow: 0 14px 34px rgb(29 62 143 / 0.12); }
+.leave dl { display: grid; margin: 0; }
+.leave dl div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+.leave dt { color: var(--soft); }
+.leave dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.said { padding: 10px 12px; border-radius: 12px; background: var(--bg); color: var(--ink); }
+textarea { width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; }
+.verdict { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; position: sticky; bottom: 0; padding: 10px 0 max(10px, env(safe-area-inset-bottom)); background: var(--bg); }
+.verdict button { padding: 0 6px; }
+.verdict .yes { background: #1f6b45; color: #fff; }
+.verdict .wait { background: #f2b441; color: #2b1d00; }
+.verdict .no { background: #b3261e; color: #fff; }

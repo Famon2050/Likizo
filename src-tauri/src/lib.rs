@@ -2,6 +2,7 @@ pub mod account;
 pub mod accrual;
 pub mod analytics;
 pub mod applications;
+pub mod approvals;
 pub mod auth;
 pub mod backup;
 pub mod catalog;
@@ -927,6 +928,7 @@ pub fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builde
             confirm_recovery_email,
             set_security_question,
             new_recovery_code,
+            approvals::commands::approval_view, approvals::commands::approval_connect, approvals::commands::approval_save_setup, approvals::commands::approval_progress, approvals::commands::approval_send, approvals::commands::approval_resend, approvals::commands::approval_withdraw, approvals::commands::approval_sync, approvals::commands::approval_record,
             drive::commands::drive_status, drive::commands::drive_turn_on, drive::commands::drive_sync, drive::commands::drive_turn_off, drive::commands::drive_restore_connect, drive::commands::drive_restore,
             get_recovery_options,
             request_reset_code,

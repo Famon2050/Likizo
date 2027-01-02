@@ -24,4 +24,4 @@ function offline(): Plugin {
   };
 }
 
-export default defineConfig({ root, base: "./", plugins: [react(), offline()], build: { outDir: out, emptyOutDir: true } });
+export default defineConfig({ root, base: "./", plugins: [react(), offline()], build: { outDir: out, emptyOutDir: true, rollupOptions: { input: { app: join(root, "index.html"), approve: join(root, "approve/index.html") } } } });

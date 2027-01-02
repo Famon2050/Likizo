@@ -1,12 +1,13 @@
-import { Building2, Calendar, Compass, Database, HardDrive, Info, LayoutGrid, Monitor, PlugZap, Users } from "lucide-react";
+import { BadgeCheck, Building2, Calendar, Compass, Database, HardDrive, Info, LayoutGrid, Monitor, PlugZap, Users } from "lucide-react";
 
-export type Tab = "home" | "general" | "leave" | "data" | "google" | "backup" | "signins" | "appearance" | "help" | "about";
+export type Tab = "home" | "general" | "leave" | "data" | "google" | "backup" | "signins" | "approvals" | "appearance" | "help" | "about";
 
 export const GROUPS: { name: string; tabs: { id: Tab; label: string; about: string; icon: typeof Building2 }[] }[] = [
   { name: "", tabs: [{ id: "home", label: "Overview", about: "Everything at a glance", icon: LayoutGrid }] },
   { name: "Your workspace", tabs: [
     { id: "general", label: "Organisation", about: "Name, logo and contacts", icon: Building2 },
     { id: "leave", label: "Leave policy", about: "Leave types and how days build up", icon: Calendar },
+    { id: "approvals", label: "Approvals", about: "Who approves leave", icon: BadgeCheck },
     { id: "data", label: "Starter data", about: "Regions, holidays, leave types, templates", icon: Database },
   ] },
   { name: "Safety and links", tabs: [
@@ -34,6 +35,7 @@ export const FINDABLE: { label: string; words: string; tab?: Tab; to?: string }[
   { label: "Monthly accrual", words: "build up earn automatic", tab: "leave" },
   { label: "Standard data", words: "seed regions holidays templates default days", tab: "data" },
   { label: "Back up and restore", words: "copy safe passphrase recover", tab: "backup" },
+  { label: "Approvers", words: "approval boss manager head department send leave card", tab: "approvals" },
   { label: "Add another person", words: "user second login staff sign-in officer", tab: "signins" },
   { label: "Google sign-in and Forms", words: "account link", tab: "google" },
   { label: "Theme", words: "dark light colour color savanna graphite", tab: "appearance" },

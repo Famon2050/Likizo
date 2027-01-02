@@ -15,6 +15,7 @@ import { SignInsPanel } from "../components/settings/SignInsPanel";
 import { BackupPanel } from "../components/settings/BackupPanel";
 import { AboutPanel } from "../components/settings/AboutPanel";
 import { LogoCard, LOGO_CHANGED } from "../components/settings/LogoCard";
+import { ApprovalsPanel } from "../components/settings/ApprovalsPanel";
 import { GooglePanel } from "../components/settings/GooglePanel";
 import { PageHeader } from "../components/ui/PageHeader";
 
@@ -183,6 +184,7 @@ export function Settings() {
           )}
 
           {activeTab === "google" && <GooglePanel />}
+          {activeTab === "approvals" && <ApprovalsPanel />}
 
           {activeTab === "about" && <AboutPanel />}
 

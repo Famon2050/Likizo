@@ -1,5 +1,9 @@
 # What is new
 
+## 1.7.0
+
+- Approvals: send a leave request to up to three approvers in turn. They answer on a secure web page with their own password and a one-time code; the answer is recorded and a proof is kept on the employee's record. An answer that reaches you another way (a call, a signed note) can be recorded too, with its own proof.
+
 ## 1.6.0
 
 - Google Drive safety copy: an encrypted copy of your records is kept in your own Drive. On a new computer, restore it with your Google account and your Likizo password or recovery code.
