@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { RotateCcw } from "lucide-react";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
+import { RestoreFromDrive } from "./RestoreFromDrive";
 import { Modal } from "./ui/Modal";
 
 interface BackupInfo { file_name: string; size_bytes: number; modified: string; }
@@ -46,6 +47,9 @@ export function RestoreAtStart({ onClose }: { onClose: () => void }) {
             <div className="flex justify-end"><Button onClick={() => window.location.replace("/login")}>Go to sign in</Button></div>
           </>
         ) : (
+          <>
+          <RestoreFromDrive onRestored={setDone} />
+          <h3 className="text-body font-semibold text-ink-900 dark:text-dark-text">From a backup file</h3>
           <form onSubmit={restore} className="space-y-4">
             {found && found.backups.length === 0 && (
               <p className="text-body-sm text-ink-700 dark:text-dark-muted">
@@ -70,6 +74,7 @@ export function RestoreAtStart({ onClose }: { onClose: () => void }) {
               {found && found.backups.length > 0 && <Button type="submit" isLoading={busy} disabled={busy || !file || !passphrase}><RotateCcw className="w-4 h-4" /> Restore</Button>}
             </div>
           </form>
+          </>
         )}
       </div>
     </Modal>

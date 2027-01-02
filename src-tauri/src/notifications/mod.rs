@@ -62,6 +62,13 @@ fn collect_all(c: &Connection, today: NaiveDate) -> Result<Vec<Note>, String> {
         all.push(note(format!("backup-{mark}"), "problem", "Today's backup was not made", error, "/settings?tab=backup", ""));
     }
 
+    // nudge until there is a copy somewhere other than this computer
+    if setting(c, "drive_key").is_empty() && crate::connect::client_config(c).is_ok() {
+        all.push(note("drive-off".into(), "problem", "Your records exist only on this computer", "Connect Google Drive so a dead computer does not take them with it.", "/settings?tab=backup", ""));
+    } else if !setting(c, "drive_key").is_empty() && !setting(c, "drive_error").is_empty() {
+        all.push(note(format!("drive-{}", day(0)), "problem", "The Google Drive copy is not up to date", setting(c, "drive_error"), "/settings?tab=backup", ""));
+    }
+
     let (failed, latest): (i64, String) = c.query_row("SELECT COUNT(*), COALESCE(MAX(updated_at), '') FROM messages WHERE status IN ('failed', 'needs_review')", [], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?;
     if failed > 0 {
         all.push(note(format!("messages-{failed}-{latest}"), "problem", format!("{failed} message(s) not delivered"), "Open Messages to see why and send again.", "/messages", latest));

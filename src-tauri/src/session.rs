@@ -7,10 +7,10 @@ use crate::DbState;
 pub const NOT_SIGNED_IN: &str = "Please sign in to continue.";
 
 /// The only commands that work without signing in.
-pub const PUBLIC_COMMANDS: [&str; 14] = [
+pub const PUBLIC_COMMANDS: [&str; 16] = [
     "is_setup_complete", "create_admin", "login", "logout",
     // getting data back on a new computer, or when the database cannot be opened; refused otherwise
-    "get_startup_state", "list_recovery_backups", "restore_at_start",
+    "get_startup_state", "list_recovery_backups", "restore_at_start", "drive_restore_connect", "drive_restore",
     // Google: signs in only an account that was linked while signed in
     "google_available", "google_sign_in", "google_cancel",
     // forgot password: each one proves itself with a code

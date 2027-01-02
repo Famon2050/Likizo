@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AlertCircle, CheckCircle2, FolderOpen, History, Lock, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
+import { DriveCard } from "./DriveCard";
 import { AutoBackupCard } from "./AutoBackupCard";
 import { useAuthStore } from "../../lib/store";
 import { Modal } from "../ui/Modal";
@@ -83,6 +84,7 @@ export function BackupPanel() {
         </div>
       </div>
 
+      <DriveCard />
       <AutoBackupCard usualFolder={status?.folder ?? ""} onMade={load} />
 
       <div className="card space-y-4">

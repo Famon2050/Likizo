@@ -12,6 +12,7 @@ pub mod dbops;
 pub mod intake;
 pub mod language;
 pub mod documents;
+pub mod drive;
 pub mod share;
 mod share_commands;
 pub mod email;
@@ -128,6 +129,8 @@ fn login(state: State<'_>, email: String, password: String) -> Result<auth::Auth
     let res = state.read(|c| {
         let res = auth::login(c, &email, &password)?;
         session::record_actor(c, Some(&res.user_id))?;
+        // so that this sign-in can open the Drive copy; never a reason to refuse it
+        let _ = drive::remember_password(c, &res.user_id, &password);
         Ok(res)
     })?;
     state.set_user(Some(res.user_id.clone()));
@@ -667,7 +670,7 @@ struct BackupStatus {
 }
 
 #[derive(serde::Serialize)]
-struct RestoreResult {
+pub struct RestoreResult {
     employees: i64,
     applications: i64,
     /// Where the data you had before the restore was kept.
@@ -756,7 +759,7 @@ fn sign_in_email(c: &Connection, id: &str) -> String {
 }
 
 /// Closes the live connection, puts the backup in its place and signs everyone out.
-fn install_backup<R: tauri::Runtime>(app: &tauri::AppHandle<R>, state: &DbState, backup_path: &std::path::Path, passphrase: &str) -> Result<RestoreResult, String> {
+pub(crate) fn install_backup<R: tauri::Runtime>(app: &tauri::AppHandle<R>, state: &DbState, backup_path: &std::path::Path, passphrase: &str) -> Result<RestoreResult, String> {
     let summary = backup::verify_backup(backup_path, passphrase)?;
     let app_dir = app.path().app_data_dir().map_err(|_| "Could not find the app data directory".to_string())?;
     std::fs::create_dir_all(&app_dir).map_err(|e| e.to_string())?;
@@ -803,7 +806,7 @@ fn restore_backup<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: State<'_>,
 
 /// Restoring without signing in is only for a computer with nothing to protect: no account yet,
 /// or a database that cannot be opened.
-fn may_restore_at_start(state: &DbState) -> Result<(), String> {
+pub(crate) fn may_restore_at_start(state: &DbState) -> Result<(), String> {
     let guard = state.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
     match guard.as_ref() {
         Some(conn) if auth::is_setup_complete(conn)? => Err("This computer already has an account. Sign in, then restore under Settings, Backup.".into()),
@@ -893,7 +896,8 @@ fn seed_leave_types(state: State<'_>) -> Result<seed::SeedResult, String> {
 
 /// State and commands, with the sign-in check in front of every command. Generic so tests can drive it.
 pub fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
-    builder.manage(DbState::new()).manage(connect::GoogleFlow::default()).invoke_handler(session::gate(tauri::generate_handler![
+    builder.manage(DbState::new()).manage(connect::GoogleFlow::default()).manage(drive::commands::Pending::default())
+        .invoke_handler(session::gate(tauri::generate_handler![
             is_setup_complete,
             share_commands::profile_report,
             share_commands::save_profile_report,
@@ -923,6 +927,7 @@ pub fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builde
             confirm_recovery_email,
             set_security_question,
             new_recovery_code,
+            drive::commands::drive_status, drive::commands::drive_turn_on, drive::commands::drive_sync, drive::commands::drive_turn_off, drive::commands::drive_restore_connect, drive::commands::drive_restore,
             get_recovery_options,
             request_reset_code,
             reset_with_email_code,

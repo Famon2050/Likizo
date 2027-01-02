@@ -245,14 +245,14 @@ pub struct GoogleStatus {
 fn some(s: String) -> Option<String> { (!s.is_empty()).then_some(s) }
 
 /// The Google project built into this copy, given when the app is built.
-fn built_in_client() -> Option<ClientConfig> {
+pub(crate) fn built_in_client() -> Option<ClientConfig> {
     let id = option_env!("LIKIZO_GOOGLE_CLIENT_ID").unwrap_or("").trim();
     let secret = option_env!("LIKIZO_GOOGLE_CLIENT_SECRET").unwrap_or("").trim();
     (!id.is_empty() && !secret.is_empty()).then(|| ClientConfig { id: id.into(), secret: secret.into() })
 }
 
 /// A project typed into Settings wins over the built-in one.
-fn client_config(c: &rusqlite::Connection) -> Result<ClientConfig, String> {
+pub(crate) fn client_config(c: &rusqlite::Connection) -> Result<ClientConfig, String> {
     let (id, secret) = (setting(c, "google_client_id"), setting(c, "google_client_secret"));
     if !id.is_empty() && !secret.is_empty() { return Ok(ClientConfig { id, secret }); }
     built_in_client().ok_or_else(|| "Add your Google client ID and secret under Settings, Google.".into())
@@ -303,6 +303,15 @@ async fn browser_flow<R: tauri::Runtime>(app: &tauri::AppHandle<R>, client: Clie
     }).await;
     app.state::<GoogleFlow>().busy.store(false, Ordering::SeqCst);
     result
+}
+
+/// Lasting access to the files Likizo puts in a Drive, and the account's address.
+pub(crate) async fn drive_access<R: tauri::Runtime>(app: &tauri::AppHandle<R>, client: ClientConfig) -> Result<(String, String), String> {
+    let (tokens, nonce) = browser_flow(app, client.clone(), google::CREATE_SCOPES, true).await?;
+    if !tokens.scope.is_empty() && !tokens.scope.contains("drive.file") { return Err("Google did not give access to Drive. Try again and leave the Drive box ticked.".into()); }
+    let refresh = tokens.refresh_token.clone().ok_or("Google did not give lasting access. Try again.")?;
+    let who = google::identity(tokens.id_token.as_deref().unwrap_or(""), &client.id, &nonce, chrono::Utc::now().timestamp())?;
+    Ok((refresh, who.email))
 }
 
 #[tauri::command]

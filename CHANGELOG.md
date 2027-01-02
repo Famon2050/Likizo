@@ -1,5 +1,9 @@
 # What is new
 
+## 1.6.0
+
+- Google Drive safety copy: an encrypted copy of your records is kept in your own Drive. On a new computer, restore it with your Google account and your Likizo password or recovery code.
+
 ## 1.5.0
 
 - On the phone you can now grant or reject waiting leave, and add a leave request, even without internet. The computer applies it when it is on.
