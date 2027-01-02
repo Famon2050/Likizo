@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import mark from "./mark.webp";
-import { fetchLatest, readCode, sayHello, type Link, type Person, type Snapshot } from "./link";
+import { fetchLatest, readCode, sayHello, sendChanges, type Link, type Leave, type Person, type Snapshot } from "./link";
+import { Decision, NewLeave, type Request } from "./Forms";
+import { settle, type Box, type Op } from "./outbox";
 import { Scan } from "./Scan";
 import { niceDay, summary, today } from "./views";
 import { attempt, create, MIN_PASSWORD, phoneStore, weakPassword, type Session } from "./vault";
@@ -15,7 +17,7 @@ export const THEMES = [
 ];
 const AWAY_LIMIT = 2 * 60_000;
 
-interface Contents { link: Link; data: Snapshot }
+interface Contents { link: Link; data: Snapshot; box?: Box }
 interface Open { contents: Contents; session: Session }
 
 const kept = (key: string, fallback: string) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
@@ -160,7 +162,7 @@ function LeaveList({ title, list, data, empty, onPick }: { title: string; list: 
   );
 }
 
-function PersonView({ who, data, onBack }: { who: Person; data: Snapshot; onBack: () => void }) {
+function PersonView({ who, data, onBack, onNew }: { who: Person; data: Snapshot; onBack: () => void; onNew: () => void }) {
   const balances = data.balances.filter((b) => b.employee === who.id);
   const leave = data.leave.filter((l) => l.employee === who.id);
   return (
@@ -175,6 +177,7 @@ function PersonView({ who, data, onBack }: { who: Person; data: Snapshot; onBack
         {who.phone && <a href={`sms:${who.phone}`}>Text</a>}
         {who.email && <a href={`mailto:${who.email}`}>Email</a>}
       </div>}
+      <button onClick={onNew}>New leave for {who.name.split(" ")[0]}</button>
       <section>
         <h2>Leave balance</h2>
         {balances.length === 0 ? <p>No days recorded yet.</p> : balances.map((b) => <div key={b.type} className="pair"><span>{b.type}</span><b>{b.days} days</b></div>)}
@@ -196,6 +199,17 @@ function Dashboard({ open, onLock, onErased }: { open: Open; onLock: () => void;
   const [theme, setTheme] = useState(() => kept("likizo_theme", "white"));
   useEffect(() => { document.documentElement.dataset.theme = theme; keep("likizo_theme", theme); }, [theme]);
 
+  const [box, setBox] = useState<Box>(() => open.contents.box ?? { waiting: [], finished: [] });
+  const [adding, setAdding] = useState(false);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  // one write at a time, so an older copy never lands on top of a newer one
+  const persist = useCallback(() => (saving.current = saving.current.then(() => open.session.save(open.contents)).catch(() => setStatus("This phone could not save. Free some space."))), [open]);
+  const change = useCallback((next: Box) => { open.contents.box = next; setBox(next); return persist(); }, [open, persist]);
+  const send = useCallback(async () => {
+    const waiting = open.contents.box?.waiting ?? [];
+    if (navigator.onLine) await sendChanges(open.contents.link, waiting).catch(() => {});
+  }, [open]);
+
   const refresh = useCallback(async () => {
     if (!navigator.onLine) return setStatus("Offline. Showing the last records.");
     setStatus("Checking for new records…");
@@ -204,25 +218,46 @@ function Dashboard({ open, onLock, onErased }: { open: Open; onLock: () => void;
       if (got && "unlinked" in got) { await phoneStore.erase(); return onErased("This phone was unlinked on the computer, so its copy was erased."); }
       if (got) {
         open.contents.data = got;
-        await open.session.save(open.contents);
         setData(got);
+        await change(settle(open.contents.box ?? { waiting: [], finished: [] }, got.done ?? []));
+      }
+      if (open.contents.box?.waiting.length) {
+        await send();
       }
       setStatus("");
     } catch { setStatus("Could not check for new records. Showing the last ones."); }
-  }, [open, onErased]);
+  }, [open, onErased, change, send]);
   useEffect(() => {
     refresh();
     window.addEventListener("online", refresh);
-    return () => window.removeEventListener("online", refresh);
-  }, [refresh]);
+    // while something is waiting for the computer, look more often
+    const every = window.setInterval(() => { if (!document.hidden && open.contents.box?.waiting.length) refresh(); }, 20_000);
+    return () => { window.removeEventListener("online", refresh); clearInterval(every); };
+  }, [refresh, open]);
+
+  const latest = () => open.contents.box ?? { waiting: [], finished: [] };
+  const queue = async (op: Op) => { await change({ ...latest(), waiting: [...latest().waiting, op] }); await send(); };
+  const stamp = () => ({ id: crypto.randomUUID(), at: new Date().toISOString() });
+  const nameOf = (id: string) => data.employees.find((e) => e.id === id)?.name ?? "Employee";
+  const decide = (l: Leave, decision: "Approved" | "Rejected", reason: string) => {
+    const label = `${decision === "Approved" ? "Grant" : "Reject"}: ${nameOf(l.employee)}, ${niceDay(l.start)} to ${niceDay(l.end)}`;
+    if (decision === "Approved" && !window.confirm(`Grant ${nameOf(l.employee)} ${l.type ?? "leave"}, ${niceDay(l.start)} to ${niceDay(l.end)}?`)) return;
+    queue({ ...stamp(), label, kind: "decide", application: l.id!, decision, reason });
+  };
+  const add = (r: Request) => {
+    queue({ ...stamp(), label: `${r.grant ? "Grant now" : "Intake"}: ${nameOf(r.employee)}, ${niceDay(r.start)} to ${niceDay(r.end)}`, kind: "intake", ...r });
+    setAdding(false); setWho(null); setTab("home"); window.scrollTo(0, 0);
+  };
+  const undo = async (id: string) => { await change({ ...latest(), waiting: latest().waiting.filter((o) => o.id !== id) }); await send(); };
+  const chosen = new Set(box.waiting.flatMap((o) => (o.kind === "decide" ? [o.application] : [])));
 
   const s = summary(data, today());
   const pick = (p: Person) => { setWho(p); window.scrollTo(0, 0); };
-  const go = (t: typeof tab) => { setTab(t); setWho(null); window.scrollTo(0, 0); };
+  const go = (t: typeof tab) => { setTab(t); setWho(null); setAdding(false); window.scrollTo(0, 0); };
   const wanted = find.trim().toLowerCase();
   const people = data.employees.filter((e) => !wanted || `${e.name} ${e.code} ${e.department ?? ""}`.toLowerCase().includes(wanted));
   const erase = async () => {
-    if (!window.confirm("Unlink this phone and erase its copy? Also click Unlink on the computer.")) return;
+    if (!window.confirm(`Unlink this phone and erase its copy?${box.waiting.length ? ` ${box.waiting.length} change(s) not yet applied will be lost.` : ""} Also click Unlink on the computer.`)) return;
     await phoneStore.erase();
     onErased("This phone's copy was erased.");
   };
@@ -231,7 +266,7 @@ function Dashboard({ open, onLock, onErased }: { open: Open; onLock: () => void;
     <div className="home">
       <header><img src={mark} alt="" /><strong>{data.organisation || "Likizo"}</strong><button className="quiet" onClick={onLock}>Lock</button></header>
       <main>
-        {who ? <PersonView who={who} data={data} onBack={() => setWho(null)} /> : tab === "home" ? (
+        {adding ? <NewLeave data={data} who={who} onAdd={add} onCancel={() => setAdding(false)} /> : who ? <PersonView who={who} data={data} onBack={() => setWho(null)} onNew={() => { setAdding(true); window.scrollTo(0, 0); }} /> : tab === "home" ? (
           <>
             <div className="stats">
               <div><b>{s.away.length}</b><span>Away today</span></div>
@@ -239,10 +274,29 @@ function Dashboard({ open, onLock, onErased }: { open: Open; onLock: () => void;
               <div><b>{s.staff}</b><span>Staff</span></div>
             </div>
             <p className="status" role="status">{status || `Records from ${new Date(data.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}</p>
+            <button onClick={() => { setAdding(true); window.scrollTo(0, 0); }}>New leave</button>
+            {box.waiting.length > 0 && <section>
+              <h2>Waiting for the computer</h2>
+              <p>Applied when Likizo is open and signed in there.</p>
+              {box.waiting.map((o) => <div key={o.id} className="pair"><span>{o.label}</span><button className="link" onClick={() => undo(o.id)}>Undo</button></div>)}
+            </section>}
             <LeaveList title="Away today" list={s.away} data={data} empty="Everyone is in." onPick={pick} />
-            <LeaveList title="Waiting for a decision" list={s.waiting} data={data} empty="Nothing is waiting." onPick={pick} />
+            <section>
+              <h2>Waiting for a decision</h2>
+              {s.waiting.filter((l) => !chosen.has(l.id!)).length === 0 ? <p>Nothing is waiting.</p> : s.waiting.filter((l) => !chosen.has(l.id!)).map((l) => (
+                <div key={l.reference} className="request">
+                  <strong>{nameOf(l.employee)}</strong>
+                  <span>{l.type ?? "Leave"}, {niceDay(l.start)} to {niceDay(l.end)}{l.days ? `, ${l.days} days` : ""}. Balance: {data.balances.find((b) => b.employee === l.employee && b.type === l.type)?.days ?? 0}</span>
+                  {l.id && <Decision onGrant={() => decide(l, "Approved", "")} onReject={(why) => decide(l, "Rejected", why)} />}
+                </div>
+              ))}
+            </section>
             <LeaveList title="Coming up" list={s.coming.slice(0, 5)} data={data} empty="No approved leave ahead." onPick={pick} />
             {data.holidays.length > 0 && <section><h2>Next holidays</h2>{data.holidays.slice(0, 3).map((h) => <div key={h.date + h.name} className="pair"><span>{h.name}</span><b>{niceDay(h.date)}</b></div>)}</section>}
+            {box.finished.length > 0 && <section>
+              <h2>Done by the computer</h2>
+              {box.finished.slice(0, 5).map((d) => <div key={d.id} className="request"><strong className={d.ok ? "" : "error"}>{d.message}</strong><span>{d.label}</span></div>)}
+            </section>}
             <button className="quiet" onClick={refresh}>Check for new records</button>
           </>
         ) : tab === "staff" ? (

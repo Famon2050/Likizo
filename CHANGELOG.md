@@ -1,5 +1,9 @@
 # What is new
 
+## 1.5.0
+
+- On the phone you can now grant or reject waiting leave, and add a leave request, even without internet. The computer applies it when it is on.
+
 ## 1.4.0
 
 - Likizo on your phone: link it under your name, then Phone, by scanning a code. See staff, balances, who is away and what is waiting, even without internet.

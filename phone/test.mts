@@ -1,6 +1,7 @@
 // pnpm phone:test
 import assert from "node:assert/strict";
 import { lock, readCode, unlock, type Snapshot } from "./src/link.ts";
+import { settle } from "./src/outbox.ts";
 import { summary } from "./src/views.ts";
 import { attempt, create, MAX_TRIES, weakPassword, type Store, type Vault } from "./src/vault.ts";
 
@@ -29,4 +30,7 @@ await assert.rejects(unlock("B".repeat(43), await lock(link.key, { a: 1 })));
 const leave = (reference: string, start: string, end: string, status: string) => ({ reference, employee: "1", type: "Annual", start, end, days: 1, status });
 const s = summary({ employees: [{ status: "Active" }, { status: "Left" }], leave: [leave("a", "2027-01-01", "2027-01-03", "Approved"), leave("b", "2027-02-01", "2027-02-02", "Approved"), leave("c", "2027-01-02", "2027-01-02", "Registered"), leave("d", "2027-01-01", "2027-01-01", "Rejected")] } as unknown as Snapshot, "2027-01-02");
 assert.deepEqual([s.away.map((l) => l.reference), s.coming.map((l) => l.reference), s.waiting.map((l) => l.reference), s.staff], [["a"], ["b"], ["c"], 1]);
+const op = (id: string) => ({ id, at: "", label: id, kind: "decide" as const, application: "a", decision: "Approved" as const, reason: "" });
+const settled = settle({ waiting: [op("x"), op("y")], finished: [] }, [{ id: "x", ok: false, message: "already approved" }, { id: "other", ok: true, message: "" }]);
+assert.deepEqual([settled.waiting.map((o) => o.id), settled.finished], [["y"], [{ id: "x", label: "x", ok: false, message: "already approved" }]]);
 console.log("phone: all checks passed");

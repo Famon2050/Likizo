@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import QRCode from "qrcode";
 import { Check, Copy, Smartphone } from "lucide-react";
+import { syncPhone } from "../../lib/usePhoneSync";
 import { Button } from "../ui/Button";
 import { LoadError, Notice, Skeleton } from "../ui/States";
 
@@ -83,14 +84,14 @@ export function PhonePanel() {
         </div>
       ) : status.linked ? (
         <div className="flex flex-wrap gap-2">
-          <Button isLoading={busy === "send"} disabled={busy !== ""} onClick={() => run("send", async () => { await invoke("phone_send"); return "Sent. Open Likizo on the phone to see the latest."; })}>Send records now</Button>
+          <Button isLoading={busy === "send"} disabled={busy !== ""} onClick={() => run("send", async () => { const got = await syncPhone(true); return got?.applied ? `Done. ${got.applied} change(s) from the phone were applied, and the latest records sent.` : "Sent. Open Likizo on the phone to see the latest."; })}>Sync now</Button>
           <Button variant="secondary" disabled={busy !== ""} onClick={() => { if (window.confirm("Link a different phone? The current one stops receiving records.")) run("link", async () => { await invoke("phone_unlink"); const text = await invoke<string>("phone_start_link"); setCode({ text, picture: await QRCode.toDataURL(text, { width: 300, margin: 2 }), until: Date.now() + WAIT }); return ""; }); }}>Link a different phone</Button>
           <Button variant="danger" isLoading={busy === "unlink"} disabled={busy !== ""} onClick={() => { if (window.confirm("Unlink this phone? It erases its copy the next time it is online.")) run("unlink", async () => (await invoke<boolean>("phone_unlink")) ? "Unlinked. The phone erases its copy the next time it is online." : "Unlinked here, but there is no internet, so the phone was not told. Erase it from the phone's Settings."); }}>Unlink</Button>
         </div>
       ) : (
         <Button isLoading={busy === "link"} disabled={busy !== ""} onClick={start}><Smartphone className="w-4 h-4" /> Link a phone</Button>
       )}
-      <p className="text-body-sm text-ink-500">While a phone is linked, names, contacts, balances and leave are sent to it through an online relay, locked so that only your phone can read them.</p>
+      <p className="text-body-sm text-ink-500">What you grant, reject or add on the phone is applied here while Likizo is open and signed in. While a phone is linked, names, contacts, balances and leave are sent to it through an online relay, locked so that only your phone can read them.</p>
     </div>
   );
 }

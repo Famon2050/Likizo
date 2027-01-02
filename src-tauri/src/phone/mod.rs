@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::connect::blocking;
-use crate::State;
+use crate::{applications, State};
 
 pub const RELAY: &str = "https://bzaacwhmhobrhmyrdvfi.supabase.co/functions/v1/relay";
 
@@ -111,14 +111,106 @@ pub fn snapshot(c: &Connection) -> Result<Value, String> {
          WHERE g.deleted_at IS NULL AND t.deleted_at IS NULL GROUP BY g.employee_id, t.id ORDER BY t.name",
         &["employee", "type", "days"])?;
     let leave = rows(c,
-        "SELECT a.reference, a.employee_id, t.name, a.start_date, a.end_date, a.days_deducted, a.status
+        "SELECT a.id, a.reference, a.employee_id, t.name, a.start_date, a.end_date, a.days_deducted, a.status
          FROM applications a LEFT JOIN leave_types t ON t.id = a.leave_type_id
          WHERE a.deleted_at IS NULL AND (a.end_date >= date('now', 'localtime', '-60 days') OR a.status = 'Registered') ORDER BY a.start_date",
-        &["reference", "employee", "type", "start", "end", "days", "status"])?;
+        &["id", "reference", "employee", "type", "start", "end", "days", "status"])?;
     let holidays = rows(c,
         "SELECT name, date FROM holidays WHERE deleted_at IS NULL AND date >= date('now', 'localtime') ORDER BY date LIMIT 20",
         &["name", "date"])?;
-    Ok(json!({ "v": 1, "at": chrono::Utc::now().to_rfc3339(), "organisation": setting(c, "org_name"), "employees": employees, "balances": balances, "leave": leave, "holidays": holidays }))
+    let types = rows(c, "SELECT id, name FROM leave_types WHERE deleted_at IS NULL ORDER BY name", &["id", "name"])?;
+    let done: Vec<Done> = done_list(c);
+    let recent = &done[done.len().saturating_sub(200)..];
+    Ok(json!({ "v": 1, "at": chrono::Utc::now().to_rfc3339(), "organisation": setting(c, "org_name"), "employees": employees, "balances": balances, "leave": leave, "holidays": holidays, "types": types, "done": recent }))
+}
+
+/// Something asked for on the phone while away.
+#[derive(Deserialize, Default, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Op {
+    pub id: String,
+    /// "decide" or "intake"
+    pub kind: String,
+    pub at: String,
+    pub application: String,
+    pub decision: String,
+    pub reason: String,
+    pub employee: String,
+    pub leave_type: String,
+    pub start: String,
+    pub end: String,
+    /// for an intake: also register and approve it
+    pub grant: bool,
+}
+
+/// What became of it, sent back to the phone.
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct Done { pub id: String, pub ok: bool, pub message: String }
+
+fn done_list(c: &Connection) -> Vec<Done> { serde_json::from_str(&setting(c, "phone_done")).unwrap_or_default() }
+
+fn decide(c: &mut Connection, op: &Op) -> Result<(String, Option<String>), String> {
+    let reason = Some(op.reason.trim().to_string()).filter(|r| !r.is_empty());
+    let now: String = c.query_row("SELECT status FROM applications WHERE id = ?1 AND deleted_at IS NULL", params![op.application], |r| r.get(0))
+        .map_err(|_| "That request is no longer on the computer.".to_string())?;
+    // what was decided at the desk is never overturned by an older choice on the phone
+    if now != "Registered" { return Err(format!("Not changed: it is already {} on the computer.", now.to_lowercase())); }
+    applications::process_decision(c, applications::DecisionRequest { id: op.application.clone(), decision: op.decision.clone(), reason })?;
+    Ok((if op.decision == "Approved" { "Granted." } else { "Rejected." }.to_string(), Some(op.application.clone())))
+}
+
+fn intake(c: &mut Connection, op: &Op) -> Result<(String, Option<String>), String> {
+    let (code, name): (String, String) = c.query_row("SELECT employee_id, full_name FROM employees WHERE id = ?1 AND deleted_at IS NULL", params![op.employee], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(|_| "That employee is no longer on the computer.".to_string())?;
+    let day = |d: &str| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").map_err(|_| "A date is missing.".to_string());
+    let (start, end) = (day(&op.start)?, day(&op.end)?);
+    if end < start { return Err("The end date is before the start date.".into()); }
+    applications::log_intake(c, applications::NewIntake {
+        first_name: name, middle_name: None, last_name: String::new(), employee_id: Some(code.clone()), location_id: None, designation: None,
+        leave_type_id: Some(op.leave_type.clone()), reason: Some(op.reason.trim().chars().take(500).collect()), expected_days: Some(((end - start).num_days() + 1) as f64),
+        received_via: "Phone".into(), start_date: Some(op.start.clone()), end_date: Some(op.end.clone()), message_key: None,
+    })?;
+    if !op.grant { return Ok(("Added to Intake.".into(), None)); }
+
+    let item: String = c.query_row("SELECT id FROM intake_items WHERE employee_id = ?1 ORDER BY id DESC LIMIT 1", params![code], |r| r.get(0)).map_err(err)?;
+    let registered = applications::suggest_reporting_date(c, &op.employee, &op.end).ok_or_else(|| "no return date could be worked out".to_string())
+        .and_then(|reporting_date| applications::register_application_from(c, applications::NewApplication {
+            employee_id: op.employee.clone(), leave_type_id: op.leave_type.clone(), start_date: op.start.clone(), end_date: op.end.clone(), reporting_date, days_deducted: 0.0,
+        }, Some(&item)));
+    let reference = match registered {
+        Ok(r) => r,
+        // kept in Intake for a person to look at, rather than forced through
+        Err(why) => return Ok((format!("Added to Intake but not granted: {why}"), None)),
+    };
+    let application: String = c.query_row("SELECT id FROM applications WHERE reference = ?1", params![reference], |r| r.get(0)).map_err(err)?;
+    applications::process_decision(c, applications::DecisionRequest { id: application.clone(), decision: "Approved".into(), reason: None })?;
+    Ok((format!("Granted as {reference}."), Some(application)))
+}
+
+/// Carries out what the phone asked, each thing once. Returns how many were new and which leave was decided.
+pub fn apply(c: &mut Connection, ops: &[Op], user: &str) -> Result<(usize, Vec<String>), String> {
+    let mut done = done_list(c);
+    let (mut count, mut decided) = (0, vec![]);
+    for op in ops.iter().take(200) {
+        if op.id.is_empty() || done.iter().any(|d| d.id == op.id) { continue; }
+        let recent = chrono::DateTime::parse_from_rfc3339(&op.at).is_ok_and(|at| chrono::Utc::now().signed_duration_since(at).num_days() <= 30);
+        let outcome = match op.kind.as_str() {
+            _ if !recent => Err("Too old to apply. Do it again.".to_string()),
+            "decide" => decide(c, op),
+            "intake" => intake(c, op),
+            _ => Err("This computer needs a newer Likizo for that.".to_string()),
+        };
+        let (ok, message) = match outcome {
+            Ok((message, application)) => { decided.extend(application); (true, message) }
+            Err(why) => (false, why),
+        };
+        done.push(Done { id: op.id.clone(), ok, message: message.clone() });
+        if done.len() > 500 { done.remove(0); }
+        put(c, "phone_done", &serde_json::to_string(&done).map_err(err)?)?;
+        note(c, user, "PHONE_CHANGE", &message)?;
+        count += 1;
+    }
+    Ok((count, decided))
 }
 
 /// Locks the records and leaves them for the phone. The database is not held while the network is used.
@@ -164,24 +256,39 @@ pub async fn phone_check_link<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Re
     app.state::<crate::DbState>().read(|c| {
         put(c, "phone_link", &serde_json::to_string(&link).map_err(err)?)?;
         put(c, "phone_pending", "")?;
+        put(c, "phone_done", "")?;
         note(c, &user, "PHONE_LINKED", &link.name)
     })?;
     Ok(Some(link.name))
 }
 
-/// Sends the latest records. Does nothing when no phone is linked.
+#[derive(Serialize, Default)]
+pub struct Sync { linked: bool, applied: usize, decided: Vec<String> }
+
+/// Carries out what the phone asked for, then sends the latest records when something changed, when asked
+/// to, or when the phone's copy is getting old. Does nothing when no phone is linked.
 #[tauri::command]
-pub async fn phone_send<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<bool, String> {
+pub async fn phone_send<R: tauri::Runtime>(app: tauri::AppHandle<R>, force: bool) -> Result<Sync, String> {
     use tauri::Manager;
-    app.state::<crate::DbState>().require_user()?;
-    let Some(mut link) = app.state::<crate::DbState>().read(|c| Ok(saved(c, "phone_link")))? else { return Ok(false) };
-    link.last_sent = deliver(&app, &link).await?;
-    app.state::<crate::DbState>().read(|c| {
-        // not if it was unlinked while sending
-        if saved(c, "phone_link").is_some_and(|now| now.mailbox == link.mailbox) { put(c, "phone_link", &serde_json::to_string(&link).map_err(err)?)?; }
-        Ok(())
-    })?;
-    Ok(true)
+    let user = app.state::<crate::DbState>().require_user()?;
+    let Some(mut link) = app.state::<crate::DbState>().read(|c| Ok(saved(c, "phone_link")))? else { return Ok(Sync::default()) };
+    let mailbox = link.mailbox.clone();
+    let mut out = Sync { linked: true, ..Sync::default() };
+    if let Some(text) = blocking(move || relay(RELAY, &mailbox, "changes", None)).await? {
+        let ops: Vec<Op> = serde_json::from_value(unseal(&link.key, &text)?["ops"].clone()).map_err(err)?;
+        // applied and remembered under one lock, so nothing can be done twice
+        (out.applied, out.decided) = app.state::<crate::DbState>().write(|c| apply(c, &ops, &user))?;
+    }
+    let stale = chrono::DateTime::parse_from_rfc3339(&link.last_sent).map_or(true, |at| chrono::Utc::now().signed_duration_since(at).num_seconds() >= 270);
+    if force || stale || out.applied > 0 {
+        link.last_sent = deliver(&app, &link).await?;
+        app.state::<crate::DbState>().read(|c| {
+            // not if it was unlinked while sending
+            if saved(c, "phone_link").is_some_and(|now| now.mailbox == link.mailbox) { put(c, "phone_link", &serde_json::to_string(&link).map_err(err)?)?; }
+            Ok(())
+        })?;
+    }
+    Ok(out)
 }
 
 /// Tells the phone to erase its copy, and forgets it. The computer forgets even when there is no internet.
